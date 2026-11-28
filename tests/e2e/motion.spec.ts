@@ -181,7 +181,7 @@ test('the steps follow the scroll (pinned) or play by themselves (phone)', async
   await expect.poll(running).toBe(0);
 });
 
-test('reduced motion: the finished frame, no pinning, no animation', async ({ page, isMobile }) => {
+test('reduced motion: the finished frame, no pinning, no animation', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/', { waitUntil: 'networkidle' });
   const section = page.locator('#tactics');
