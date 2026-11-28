@@ -1,5 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 
+import { heldKey, journey } from './src/config/journey.config';
+
 const PORT = 3210;
 const baseURL = `http://localhost:${PORT}`;
 
@@ -15,7 +17,10 @@ const returning = {
     {
       origin: baseURL,
       localStorage: [
-        ...[1, 2].map((stride) => ({ name: `walk-held /journey/seq/f 1 ${stride}`, value: '1' })),
+        ...[journey.landscape, journey.portrait].map((set) => ({
+          name: heldKey(set, set.every ?? 1),
+          value: '1',
+        })),
         { name: 'analytics-consent', value: 'no' },
         // Headless browsers draw in software: the walk would start light (WEBSITE 26). Full,
         // and no quality governor, so the tests see the same walk every time

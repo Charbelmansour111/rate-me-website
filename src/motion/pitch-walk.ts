@@ -136,13 +136,14 @@ export function startPitchWalk(canvas: HTMLCanvasElement, signal: AbortSignal) {
   );
   const point: [number, number] = [0, 0];
 
-  // Size: the screen, at up to twice its density
+  // Size: the screen, at up to twice its density, and never over 2560 px wide (a computer's wide
+  // screen at level 0, WEBSITE 30: the drawing stays cheap where it stands in for slow frames)
   let width = 0;
   let height = 0;
   let dpr = 1;
   let end = 1;
   const measure = () => {
-    dpr = Math.min(2, devicePixelRatio || 1);
+    dpr = Math.min(2, devicePixelRatio || 1, 2560 / Math.max(1, innerWidth));
     width = innerWidth;
     height = innerHeight;
     canvas.width = Math.round(width * dpr);

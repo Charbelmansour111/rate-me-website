@@ -3,12 +3,13 @@ import { halfMotion, pairMotion } from './walk-pairs';
 /**
  * The walk behind the home page: numbered images, drawn by the scroll. `portrait` is used where the
  * screen is taller than wide, once all its files are there; until then `landscape` is used
- * everywhere. For a new render, replace the files, change `count` and raise `rev` (the frames are
- * cached for good under their address, which carries it), then run scripts/walk-pairs.mjs.
+ * everywhere. For a new render, replace the masters (public/journey/seq, public/journey/portrait),
+ * change `count`, raise `rev` (the frames are cached for good under their address, which carries
+ * it), then run scripts/walk-levels.mjs and scripts/walk-pairs.mjs.
  *
- * `between`: in-between frames for wide screens on a good connection (tier 2, WEBSITE 23), `factor -
- * 1` of them between each two frames, numbered `fNNN-k`. They are fetched once the frames themselves
- * are held and used as they arrive; a pair in `skip` has none.
+ * Three levels (WEBSITE 30, src/motion/walk.ts, chooseLevel): 0, the drawing (src/motion/pitch-walk.ts),
+ * no photo at all; 1, these two light sets, every second frame, the canvas crossfading between them;
+ * 2, on a computer on a fast line, `sharpWalk` too, every frame at 960 x 540, in behind level 1.
  */
 export type Sequence = {
   path: string;
@@ -16,35 +17,57 @@ export type Sequence = {
   ext: string;
   pad: number;
   rev: number;
+  /** Only every `every`-th frame has a file (and the last): the light sets (WEBSITE 30). */
+  every?: number;
+  /** In-between frames (WEBSITE 23); no set has them now (WEBSITE 30: dropped for the bytes). */
   between?: { path: string; factor: number; skip?: readonly number[] };
-  /** Every frame even on a phone (no stride): a set made for the phone (WEBSITE 28). */
+  /** Every frame it has even on a phone (no stride): a set made for the phone (WEBSITE 28). */
   full?: boolean;
-  /** Its frames in AVIF as well, next to the WebP ones (WEBSITE 29, scripts/walk-avif.mjs). */
+  /** Its frames in AVIF as well, next to the WebP ones (WEBSITE 29). */
   avif?: boolean;
+  /** Its size in px. */
+  width: number;
+  height: number;
 };
 export type Shape = 'landscape' | 'portrait';
 export const journey: Record<Shape, Sequence> = {
+  // Level 1 on a computer or tablet: 768 x 432, every second frame (about 2.6 MB in AVIF)
   landscape: {
-    path: '/journey/seq/f',
+    path: '/journey/light/f',
     count: 381,
     ext: 'webp',
     pad: 3,
-    rev: 1,
-    avif: true,
-    // RIFE v4.6, t = 0.5, every pair (WEBSITE 23); a pair listed in `skip` keeps its real frames
-    between: { path: '/journey/mid/f', factor: 2, skip: [] },
-  },
-  // A phone held upright (WEBSITE 28): the same walk at 540 x 960, fitted and extended from the
-  // landscape frames (scripts/walk-portrait.py), every frame and every in-between
-  portrait: {
-    path: '/journey/portrait/f',
-    count: 381,
-    ext: 'webp',
-    pad: 3,
-    rev: 1,
+    rev: 2,
+    every: 2,
     full: true,
-    between: { path: '/journey/portrait-mid/f', factor: 2, skip: [] },
+    avif: true,
+    width: 768,
+    height: 432,
   },
+  // A phone held upright (WEBSITE 28): fitted and extended from the landscape frames
+  // (scripts/walk-portrait.py), 360 x 640, every second frame, WebP (about 1.4 MB: as light as AVIF
+  // here, and quicker to decode on a phone)
+  portrait: {
+    path: '/journey/light-portrait/f',
+    count: 381,
+    ext: 'webp',
+    pad: 3,
+    rev: 2,
+    every: 2,
+    full: true,
+    width: 360,
+    height: 640,
+  },
+};
+/** Level 2: every frame at 960 x 540, AVIF only (a browser without it stays on level 1). */
+export const sharpWalk: Sequence = {
+  path: '/journey/full/f',
+  count: 381,
+  ext: 'avif',
+  pad: 3,
+  rev: 2,
+  width: 960,
+  height: 540,
 };
 
 /**
@@ -90,25 +113,30 @@ export function pairWindow({ count }: Sequence, from: number, to: number) {
 }
 
 /**
- * How the frames are loaded (src/motion/walk.ts, src/motion/frames.worker.ts), in two parts.
+ * How the frames are loaded (src/motion/walk.ts, src/motion/frames.worker.ts).
  *
- * The files: once the page has loaded and painted, at the visitor's first scroll, tap or key, or
- * `backgroundAfter` ms later if there is none, and when it is quiet, a worker fetches every frame
- * of the set in use, `fetchers` at a time (fewer on a phone), at low priority, from where the
- * walk is outward. It keeps their compressed bytes in memory and in the Cache API (`cache`, one
- * cache per name, the frames' addresses carrying the render), so a return visit needs no network.
- * To save data only the frames the walk comes to are fetched. Once the set is held, on a good
- * connection (4G or better, not saving data), tier 2 follows the same way: the in-between frames on
- * a wide screen, the frames its thinned set skips on a phone (src/motion/walk-frames.ts, tierTwo).
- * Until it is held, the first window round the walk is decoded a few frames at a time in quiet
- * moments (`firstDecoders`), so it never holds up the page.
+ * The level (WEBSITE 30, walk.ts chooseLevel): the drawing (0) to save data, on 2G, below
+ * `drawingMbps`, on a software renderer and under reduced motion; else level 1, and on a computer
+ * whose line carried level 1's file at `sharpMbps` or more (AVIF only), level 2 behind it. Budgets:
+ * the intro's part of level 1 with the page under 1 MB, level 1 under 3 MB (4 on a phone), the whole
+ * background under 8 MB.
+ *
+ * The files: once the page has loaded and painted (at once on a first visit's intro, else at the
+ * visitor's first scroll, tap or key, or `backgroundAfter` ms later if there is none), level 1's set
+ * as one file (src/config/walk-pack.ts: the intro's part first, then the rest from the top), handed
+ * frame by frame to a worker as it comes. The worker keeps their bytes in memory and in the Cache API
+ * (`cache`, one cache per name, the frames' addresses carrying the render), so a return visit needs
+ * no network. Level 2's frames follow one by one, `fetchers` at a time at low priority, from where
+ * the walk is outward, only while the page is still (idle time); each replaces its level 1 frame as
+ * it comes, with a short fade (`sharpFade` ms) where it is on show. A first visit's frames near the
+ * walk come first (WEBSITE 29): `nearAhead` ahead of the way it goes, `nearBehind` behind, the list
+ * ordered again every `refetchEvery` frames it moves.
  *
  * The pictures: only the frames within `window` of where the walk is are kept decoded (from the
  * bytes in memory, in milliseconds), or while it moves `ahead` in front and `behind` behind, and
- * every `anchorEvery`-th one, so a jump always has a frame close by. Where tier 2 makes the frames
- * denser the window narrows to match, so about as many stay decoded (about 70 frames of 2 MB). On phones (screens under
- * `phoneWidth` px) a dense set uses every `phoneStride`-th frame; so do slow connections (below 4G)
- * and saving data.
+ * every `anchorEvery`-th one, so a jump always has a frame close by; never more than
+ * `decodedBytes` of them (under 100 MB with the thumbnail track), nor `phoneMaxDecoded` on a phone
+ * (iOS Safari). Where level 2 makes the frames denser the window narrows to match.
  */
 export const loading = {
   window: 24,
@@ -121,30 +149,33 @@ export const loading = {
   phoneFetchers: 4,
   decoders: 4,
   firstDecoders: 2,
-  // Frames held decoded or on their way, at most (2 MB each: about 150 MB), WEBSITE 25
-  maxDecoded: 72,
-  // A first visit (WEBSITE 29): the frames near the walk fetched first, both tiers, this many frames
-  // ahead of the way it goes and behind; the list ordered again every `refetchEvery` frames it moves
-  // Two whole frames with their in-between not in yet: at least this much crossfade (a first visit)
+  // Decoded frames, at most, in bytes (4 a pixel: 63 of level 1, 40 of level 2), WEBSITE 30; the
+  // thumbnail track (every sixth frame at `thumbWidth` px, 15 MB) on top
+  decodedBytes: 84e6,
+  thumbWidth: 320,
+  // Two neighbouring frames: at least this much crossfade (either side of the middle), between
+  // level 2's (`softGap`, WEBSITE 29) and between level 1's, every second frame (`lightFade`: all the
+  // way, WEBSITE 30, so the light walk is soft, never stepped)
   softGap: 0.16,
+  lightFade: 0.5,
   nearAhead: 60,
   nearBehind: 20,
   refetchEvery: 12,
-  // A phone (WEBSITE 28): a narrower window (about 36 frames) and at most 46 decoded, 2 MB each
-  // (about 95 MB: iOS Safari's limits)
   phoneScale: 0.5,
   phoneMaxDecoded: 46,
   backgroundAfter: 6000,
   cache: 'walk-frames',
-  // The first visit's intro (WEBSITE 25, src/motion/walk-gate.ts): it waits for every
-  // `introEvery`-th frame of the set and the frames within `introWindow` of the walk, and (WEBSITE
-  // 29) both tiers of the scene ahead, up to `introAhead` frames on (from the top: the locker room,
-  // to the tunnel), so a fast first scroll has film, not single frames; then opens; never longer
-  // than `introCap` ms from the page's start, whatever the connection
+  // The levels (WEBSITE 30): measured on level 1's file, in Mbit/s
+  drawingMbps: 1.5,
+  sharpMbps: 10,
+  sharpFade: 250,
+  // The first visit's intro (WEBSITE 25, src/motion/walk-gate.ts): it waits for the intro's part of
+  // level 1's file (every twelfth frame, then the first scene), or, the file not used, every
+  // `introEvery`-th frame of the set and those within `introWindow` of the walk; and the
+  // `introDecoded` frames nearest the walk decoded; never longer than `introCap` ms from the page's
+  // start, whatever the connection
   introEvery: 6,
   introWindow: 12,
-  introAhead: 84,
-  // ... and the frames nearest the start decoded, this many (the rest decode behind it)
   introDecoded: 24,
   introCap: 6500,
   introFetchers: 6,
@@ -158,21 +189,25 @@ export const heldKey = ({ path, rev }: Pick<Sequence, 'path' | 'rev'>, stride: n
   `walk-held ${path} ${rev} ${stride}`;
 
 /**
- * Run as the page is parsed, before its first paint (src/components/walk-intro.tsx): whether this
- * visit gets the intro, so a return visit never sees it flash. None on a phone (its walk is a
- * drawing, WEBSITE 27: nothing to wait for), to save data, under reduced motion, or when the set
- * at this screen's stride was held whole before (src/motion/walk-frames.ts, strideFor). With one it sets <html data-walk-gate="open"> and holds the
- * page still from that moment (the wheel, one finger, the scroll keys; Skip keeps its keys; Tab
- * goes to Skip, so the page behind is out of reach) until
- * the motion code lets go (window.__introRelease) or, should that code never come, 9.5 s on, as
- * CSS lets the intro go by itself.
+ * Run as the page is parsed, before its first paint (src/components/walk-intro.tsx). First the
+ * drawing's case (WEBSITE 30, level 0): to save data, on 2G or a line the browser puts under
+ * `loading.drawingMbps` (or localStorage `walk-level` 0, as the tests do), it sets
+ * <html data-walk-level="0">, so no photo is asked for, not even the first frame (src/app/journey.css).
+ * Then whether this visit gets the intro, so a return visit never sees it flash: none on a phone (its
+ * walk shows the frames it holds as they come), at level 0, under reduced motion, or when level 1's
+ * set was held whole before. With one it sets <html data-walk-gate="open"> and holds the page still
+ * from that moment (the wheel, one finger, the scroll keys; Skip keeps its keys; Tab goes to Skip,
+ * so the page behind is out of reach) until the motion code lets go (window.__introRelease) or,
+ * should that code never come, 9.5 s on, as CSS lets the intro go by itself.
  */
 export const INTRO_SCRIPT = (() => {
   const { landscape } = journey;
-  const thinned = landscape.count >= crossfade.denseFrom ? loading.phoneStride : 1;
-  const key = JSON.stringify(heldKey(landscape, 0).slice(0, -1));
+  const key = JSON.stringify(heldKey(landscape, landscape.every ?? 1));
+  // The first frame, asked for here (not in the page's head), so level 0 never asks for it
+  const first = (sequence: Sequence) =>
+    JSON.stringify(`${sequence.path}${'0'.repeat(sequence.pad)}.${sequence.ext}?v=${sequence.rev}`);
   const keys = JSON.stringify(Object.fromEntries(INTRO_KEYS.map((k) => [k, 1])));
-  return `(function(){try{var d=document.documentElement,c=navigator.connection||{};if(c.saveData||innerWidth<${loading.phoneWidth}||matchMedia('(prefers-reduced-motion: reduce)').matches)return;var s=innerWidth<${loading.phoneWidth}||/^(slow-2g|2g|3g)$/.test(c.effectiveType||'')?${thinned}:1;if(localStorage.getItem(${key}+s)==='1')return;d.dataset.walkGate='open';var K=${keys},o={capture:true,passive:false},t=['wheel','touchmove','keydown'],h=function(e){if(e.key==='Tab'){e.preventDefault();var b=document.querySelector('[data-walk-gate-skip]');if(b)b.focus();return}if(e.touches&&e.touches.length>1)return;if(e.type==='keydown'&&(!K[e.key]||(e.target.closest&&e.target.closest('[data-walk-gate-skip]'))))return;e.preventDefault();e.stopImmediatePropagation()};t.forEach(function(n){addEventListener(n,h,o)});var r=window.__introRelease=function(){t.forEach(function(n){removeEventListener(n,h,o)})};setTimeout(r,9500)}catch(e){}})()`;
+  return `(function(){try{var d=document.documentElement,c=navigator.connection||{},f=null;try{f=localStorage.getItem('walk-level')}catch(e){}if(f==='0'||(f===null&&(c.saveData||/^(slow-2g|2g)$/.test(c.effectiveType||'')||(c.downlink>0&&c.downlink<${loading.drawingMbps})))){d.dataset.walkLevel='0';return}var m=matchMedia('(prefers-reduced-motion: reduce)').matches,p=innerWidth<${loading.phoneWidth};if(!m&&(!p||innerHeight>innerWidth)){var l=document.createElement('link');l.rel='preload';l.as='image';l.href=p?${first(journey.portrait)}:${first(landscape)};if(!p)l.fetchPriority='high';document.head.appendChild(l)}if(innerWidth<${loading.phoneWidth}||matchMedia('(prefers-reduced-motion: reduce)').matches)return;if(localStorage.getItem(${key})==='1')return;d.dataset.walkGate='open';var K=${keys},o={capture:true,passive:false},t=['wheel','touchmove','keydown'],h=function(e){if(e.key==='Tab'){e.preventDefault();var b=document.querySelector('[data-walk-gate-skip]');if(b)b.focus();return}if(e.touches&&e.touches.length>1)return;if(e.type==='keydown'&&(!K[e.key]||(e.target.closest&&e.target.closest('[data-walk-gate-skip]'))))return;e.preventDefault();e.stopImmediatePropagation()};t.forEach(function(n){addEventListener(n,h,o)});var r=window.__introRelease=function(){t.forEach(function(n){removeEventListener(n,h,o)})};setTimeout(r,9500)}catch(e){}})()`;
 })();
 
 /**
@@ -213,14 +248,14 @@ export const framePath = ({ path, pad, ext }: Sequence, i: number) =>
  */
 /**
  * Which file the walk fetches (WEBSITE 29): AVIF where the browser decodes it (about 45% fewer
- * bytes, scripts/walk-avif.mjs), else WebP. Set once by the motion code before the walk starts
+ * bytes, scripts/walk-levels.mjs), else WebP. Set once by the motion code before the walk starts
  * (src/motion/walk.ts, chooseFormat); the page itself (the preload, the stills) keeps WebP.
  */
 export const frameFormat = { avif: false };
 
 export function frameUrl(sequence: Sequence, at: number) {
   const { between, rev, pad } = sequence;
-  // The first frame stays WebP: the page preloads it before a script knows the format
+  // The first frame of a light set stays WebP: the page shows it before a script knows the format
   const ext = sequence.avif && frameFormat.avif && at !== 0 ? 'avif' : sequence.ext;
   const whole = Math.floor(at);
   if (between && at !== whole) {

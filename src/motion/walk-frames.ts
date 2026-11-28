@@ -9,13 +9,14 @@ import { crossfade, loading, type Sequence } from '@/config/journey.config';
  * (`loading.phoneStride`), on a slow connection (below 4G) and of any set to save data.
  */
 export function strideFor(
-  { count, full }: Sequence,
+  { count, full, every = 1 }: Sequence,
   { phone, saveData, slow = false }: { phone: boolean; saveData: boolean; slow?: boolean },
 ) {
-  // A set made for the phone (WEBSITE 28) is used whole there; thinned only when slow
+  // A set made for the phone (WEBSITE 28) is used whole there; thinned only when slow. A light set
+  // (WEBSITE 30) has a file for every `every`-th frame only
   const thinned =
     ((phone && !full) || slow) && count >= crossfade.denseFrom ? loading.phoneStride : 1;
-  return Math.max(thinned, saveData ? 2 : 1);
+  return Math.max(thinned, saveData ? 2 : 1, every);
 }
 
 /**

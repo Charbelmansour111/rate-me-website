@@ -1,5 +1,4 @@
 import type { CSSProperties, ReactNode } from 'react';
-import { preload } from 'react-dom';
 
 import {
   frameAt,
@@ -28,16 +27,8 @@ const still = (scene: SceneId) => {
  * as its background, so it is there at first paint; src/motion/walk.ts draws the rest.
  */
 export function WalkCanvas() {
-  // The landscape walk's first frame: never on a phone (WEBSITE 27)
-  const first = { as: 'image', fetchPriority: 'high', media: '(min-width: 48rem)' } as const;
-  preload(frameUrl(landscape, 0), first);
-  // A phone held upright: its own set's first frame, drawn on the canvas at once (WEBSITE 28)
-  if (portrait) {
-    preload(frameUrl(portrait, 0), {
-      as: 'image',
-      media: '(max-width: 47.99rem) and (orientation: portrait)',
-    });
-  }
+  // The first frame is asked for by the intro's script before the first paint, except at level 0
+  // (WEBSITE 30: no photo at all), src/config/journey.config.ts INTRO_SCRIPT
   return (
     <canvas
       data-walk

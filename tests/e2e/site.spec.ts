@@ -427,7 +427,19 @@ for (const [path, yourData, retention, report] of [
 }
 
 test.describe('the cookie choice (a first visit)', () => {
-  test.use({ storageState: { cookies: [], origins: [] } });
+  // Nothing noted, nothing cached; the walk full, as in the other tests (a headless browser draws in
+  // software, which would be the drawing: WEBSITE 30)
+  test.use({
+    storageState: {
+      cookies: [],
+      origins: [
+        {
+          origin: 'http://localhost:3210',
+          localStorage: [{ name: 'walk-quality', value: 'full' }],
+        },
+      ],
+    },
+  });
 
   test('asks once, two equal buttons and the privacy page; kept; Cookie settings asks again', async ({
     page,

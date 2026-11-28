@@ -3,14 +3,15 @@ import { expect, test, type Page } from '@playwright/test';
 import { ARABIC_ENABLED } from '../../src/config/site';
 
 /**
- * A phone's walk (WEBSITE 28): its own portrait set, 540 x 960, every frame; never a landscape
- * frame. The drawing (WEBSITE 27, src/motion/pitch-walk.ts) stands in to save data, on a software
- * renderer, or when the portrait set fails (tests/e2e/motion.spec.ts).
+ * A phone's walk (WEBSITE 28, 30): its own portrait set at level 1, 360 x 640, every second frame,
+ * as one file; never a landscape frame. The drawing (WEBSITE 27, src/motion/pitch-walk.ts) stands
+ * in to save data, on a slow line, on a software renderer, or when the portrait set fails.
  */
 test.skip(({ isMobile }) => !isMobile, 'a phone');
 
-/** Any landscape frame asked for: the set, its in-betweens, the intro's file. */
-const landscape = (url: string) => /\/journey\/(seq|mid|pack)\//.test(url);
+/** Any landscape frame asked for: level 1's set or its file, level 2's, the masters. */
+const landscape = (url: string) =>
+  /\/journey\/(seq|mid|full|light|portrait)\//.test(url) || /pack\/light-(avif|webp)/.test(url);
 
 /** A fingerprint of what the canvas shows: a few hundred pixels, summed. */
 const picture = (page: Page) =>
@@ -39,14 +40,15 @@ test('the portrait walk: its own frames, never a landscape one, no intro, moving
   await expect(canvas).toHaveAttribute('data-shape', 'portrait');
   await expect(canvas).not.toHaveAttribute('data-vector');
   await expect(page.locator('html')).not.toHaveAttribute('data-walk-gate', 'open');
-  // Every frame of its set (no stride), in the background
+  // Every second frame of its set, as one file, in the background
   await page.evaluate(() => dispatchEvent(new Event('touchstart')));
-  await expect(canvas).toHaveAttribute('data-stride', '1');
+  await expect(canvas).toHaveAttribute('data-stride', '2');
   await expect
     .poll(() => canvas.evaluate((el) => Number((el as HTMLElement).dataset.stored || 0)), {
       timeout: 40_000,
     })
-    .toBeGreaterThanOrEqual(381);
+    .toBe(191);
+  await expect(canvas).toHaveAttribute('data-level', '1');
   const top = await picture(page);
   await page.evaluate(() => scrollTo({ top: innerHeight * 3, behavior: 'instant' }));
   await page.waitForTimeout(1200);
@@ -54,7 +56,11 @@ test('the portrait walk: its own frames, never a landscape one, no intro, moving
   await page.evaluate(() => scrollTo({ top: document.body.scrollHeight, behavior: 'instant' }));
   await page.waitForTimeout(1000);
   expect(asked.filter(landscape)).toEqual([]);
-  expect(asked.some((url) => url.includes('/journey/portrait/'))).toBe(true);
+  // Two files in all: the first frame, and the set as one file (WEBSITE 30)
+  expect(asked.map((url) => new URL(url).pathname)).toEqual([
+    '/journey/light-portrait/f000.webp',
+    '/journey/pack/light-portrait-webp.bin',
+  ]);
 });
 
 test('the largest paint is the hero text, not the walk', async ({ page }) => {
@@ -125,8 +131,9 @@ test('to save data, the drawing: light and dark, and no photograph at all', asyn
   await page.evaluate(() => (document.documentElement.dataset.theme = 'dark'));
   await page.waitForTimeout(200);
   expect(await corner()).toBeLessThan(60);
-  // The preloaded first frame is the only one a saving phone may have asked for
-  expect(asked.filter((url) => !/portrait\/f000/.test(url))).toEqual([]);
+  // Not one photograph, not even the first frame (WEBSITE 30: level 0)
+  expect(asked).toEqual([]);
+  await expect(page.locator('html')).toHaveAttribute('data-walk-level', '0');
 });
 
 test('reduced motion: a still drawing, and no photograph of the walk', async ({ browser }) => {
@@ -144,7 +151,7 @@ test('reduced motion: a still drawing, and no photograph of the walk', async ({ 
   await page.goto('/', { waitUntil: 'networkidle' });
   await expect(page.locator('[data-walk]')).toBeHidden();
   await expect(page.locator('.walk-still').first()).toHaveCSS('background-image', /svg/);
-  expect(asked.filter(landscape)).toEqual([]);
+  expect(asked).toEqual([]);
   await context.close();
 });
 

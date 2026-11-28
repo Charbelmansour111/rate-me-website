@@ -14,6 +14,7 @@ import {
   pairWindow,
   sceneAt,
   scenes,
+  sharpWalk,
   stillAt,
 } from '@/config/journey.config';
 import { hasFrames } from '@/lib/journey-files';
@@ -29,27 +30,33 @@ import {
   tierTwo,
 } from '@/motion/walk-frames';
 import { halfMotion, pairMotion } from '@/config/walk-pairs';
-import { introPack } from '@/config/walk-pack';
+import { walkPacks } from '@/config/walk-pack';
 
 const { landscape, portrait } = journey;
 
 describe('the walk', () => {
   it('has exactly the frames the config counts', () => {
     expect(hasFrames(landscape)).toBe(true);
-    for (const sequence of [landscape, portrait]) {
+    for (const sequence of [landscape, portrait, sharpWalk]) {
       const folder = `public${sequence.path.slice(0, sequence.path.lastIndexOf('/'))}`;
       // The portrait set may be missing, but never half there
       if (sequence === portrait && !existsSync(folder)) continue;
-      // Its own format, and AVIF beside it where the set has it (WEBSITE 29)
+      // Every frame it keeps (every second one of a light set, WEBSITE 30), in its own format, and
+      // AVIF beside it where the set has it (WEBSITE 29); nothing else
+      const kept = frameList(sequence, sequence.every ?? 1).length;
       const own = readdirSync(folder).filter((name) => name.endsWith(`.${sequence.ext}`));
-      expect(own, folder).toHaveLength(sequence.count);
-      if (sequence.avif) {
-        expect(readdirSync(folder).filter((name) => name.endsWith('.avif'))).toHaveLength(
-          sequence.count,
-        );
-      }
+      expect(own, folder).toHaveLength(kept);
+      const avif = readdirSync(folder).filter((name) => name.endsWith('.avif'));
+      expect(avif, folder).toHaveLength(sequence.avif || sequence.ext === 'avif' ? kept : 0);
       expect(hasFrames(sequence), folder).toBe(true);
     }
+    expect(frameList(landscape, landscape.every)).toHaveLength(191);
+  });
+  it('drops the in-between frames from what is delivered (WEBSITE 30)', () => {
+    for (const folder of ['mid', 'portrait-mid']) {
+      expect(existsSync(`public/journey/${folder}`), folder).toBe(false);
+    }
+    expect(readdirSync('public/journey/seq').filter((name) => !name.endsWith('.webp'))).toEqual([]);
   });
   it('falls back to landscape when a sequence is missing or incomplete', () => {
     expect(hasFrames({ ...landscape, path: '/journey/none/f' })).toBe(false);
@@ -70,21 +77,22 @@ describe('the walk', () => {
         count - 1,
       ]);
     }
-    expect(framePath(landscape, 7)).toBe('/journey/seq/f007.webp');
+    expect(framePath(landscape, 8)).toBe('/journey/light/f008.webp');
     // The address carries the render, so it can be cached for good
-    expect(frameUrl(landscape, 7)).toBe(`/journey/seq/f007.webp?v=${landscape.rev}`);
-    // In-between frames (tier 2) are numbered after the frame before them
+    expect(frameUrl(landscape, 8)).toBe(`/journey/light/f008.webp?v=${landscape.rev}`);
+    // In-between frames (WEBSITE 23, none delivered now) are numbered after the frame before them
     const tiered = { ...landscape, between: { path: '/journey/mid/f', factor: 3 } };
     expect(frameUrl(tiered, 7 + 1 / 3)).toBe(`/journey/mid/f007-1.webp?v=${landscape.rev}`);
     expect(frameUrl(tiered, 7 + 2 / 3)).toBe(`/journey/mid/f007-2.webp?v=${landscape.rev}`);
-    expect(frameUrl(tiered, 8)).toBe(`/journey/seq/f008.webp?v=${landscape.rev}`);
     // AVIF where the browser decodes it (WEBSITE 29), for a set that has it; WebP otherwise
     frameFormat.avif = true;
     try {
-      expect(frameUrl(landscape, 7)).toBe(`/journey/seq/f007.avif?v=${landscape.rev}`);
-      expect(frameUrl(landscape, 7.5)).toBe(`/journey/mid/f007-1.avif?v=${landscape.rev}`);
-      expect(frameUrl(landscape, 0)).toBe(`/journey/seq/f000.webp?v=${landscape.rev}`);
-      expect(frameUrl(journey.portrait, 7)).toMatch(/\.webp\?/);
+      expect(frameUrl(landscape, 8)).toBe(`/journey/light/f008.avif?v=${landscape.rev}`);
+      expect(frameUrl(landscape, 0)).toBe(`/journey/light/f000.webp?v=${landscape.rev}`);
+      expect(frameUrl(journey.portrait, 8)).toMatch(/\.webp\?/);
+      // Level 2 (WEBSITE 30): every frame, AVIF only
+      expect(frameUrl(sharpWalk, 7)).toBe(`/journey/full/f007.avif?v=${sharpWalk.rev}`);
+      expect(frameUrl(sharpWalk, 0)).toBe(`/journey/full/f000.avif?v=${sharpWalk.rev}`);
     } finally {
       frameFormat.avif = false;
     }
@@ -104,14 +112,17 @@ describe('the walk', () => {
     }
   });
   it('halves the frames on a phone and to save data, keeping the last', () => {
-    const dense = { ...landscape, count: 381 };
+    // A light set keeps every second frame everywhere (WEBSITE 30)
+    expect(strideFor(landscape, { phone: false, saveData: false })).toBe(2);
+    expect(strideFor(portrait, { phone: true, saveData: false })).toBe(2);
+    const dense = { ...landscape, count: 381, every: undefined, full: undefined };
     expect(strideFor(dense, { phone: false, saveData: false })).toBe(1);
     expect(strideFor(dense, { phone: true, saveData: false })).toBe(loading.phoneStride);
     expect(strideFor(dense, { phone: false, saveData: true })).toBe(2);
     // Below 4G: the thinned set, as on a phone
     expect(strideFor(dense, { phone: false, saveData: false, slow: true })).toBe(2);
     // A short set is never thinned on a phone: its frames are already far apart
-    expect(strideFor({ ...landscape, count: 48 }, { phone: true, saveData: false })).toBe(1);
+    expect(strideFor({ ...dense, count: 48 }, { phone: true, saveData: false })).toBe(1);
     expect(frameList(dense)).toHaveLength(381);
     expect(frameList(dense, 2)).toHaveLength(191);
     expect(frameList({ ...dense, count: 382 }, 2).at(-1)).toBe(381);
@@ -245,33 +256,17 @@ describe('the walk', () => {
   });
   it('fetches the whole set in the background from where the walk is, outward', () => {
     expect(outward([0, 1, 2, 3, 4, 5], 3)).toEqual([3, 2, 4, 1, 5, 0]);
-    // In-between frames: one in every pair of the landscape set, on file (WEBSITE 23)
-    const mids = betweenList(landscape);
-    expect(mids).toHaveLength(landscape.count - 1);
-    expect(mids.every((at) => at % 1 === 0.5)).toBe(true);
-    for (const ext of ['webp', 'avif']) {
-      const files = readdirSync('public/journey/mid').filter((name) => name.endsWith(`.${ext}`));
-      expect(files, ext).toHaveLength(mids.length);
-    }
-    expect(readdirSync('public/journey/seq').filter((name) => name.endsWith('.avif'))).toHaveLength(
-      landscape.count,
-    );
-    for (const at of mids.slice(0, 3)) {
-      const file = frameUrl(landscape, at).split('?')[0];
-      expect(existsSync(`public${file}`), file).toBe(true);
-    }
-    // A pair skipped for an artefact keeps its real frames
+    // In-between frames, should a set have them (WEBSITE 23): one in every pair, but those skipped
     const tiered = { ...landscape, count: 4, between: { path: '/x/f', factor: 2, skip: [1] } };
     expect(betweenList(tiered)).toEqual([0.5, 2.5]);
-    expect(betweenList({ ...landscape, between: undefined })).toEqual([]);
+    expect(betweenList(landscape)).toEqual([]);
   });
-  it('tier 2: the in-between frames on a wide screen, the skipped real frames on a phone', () => {
-    expect(tierTwo(landscape, 1, false)).toEqual(betweenList(landscape));
-    const phone = tierTwo(landscape, 2, true);
+  it('tier 2 on a phone with a thinned set: the real frames it skips', () => {
+    const dense = { ...landscape, every: undefined, full: undefined };
+    const phone = tierTwo(dense, 2, true);
     expect(phone).toHaveLength(190);
     expect(phone.every((i) => i % 2 === 1)).toBe(true);
-    // A set already thinned another way (saving data on a computer) gets none
-    expect(tierTwo(landscape, 2, false)).toEqual([]);
+    expect(tierTwo(dense, 2, false)).toEqual([]);
   });
   it('never blends across a frame of the set, and narrows the decoded window where tier 2 is in', () => {
     const all = merge([0, 1, 2, 3], [0.5, 2.5]);
@@ -283,79 +278,112 @@ describe('the walk', () => {
     expect(bracket(all, 0.75)).toEqual([0.5, 1]);
     expect(bracket(all, 2)).toEqual([2, 2]);
     expect(bracket(all, 3.5)).toEqual([3, undefined]);
-    expect(spacingOf(frameList(landscape))).toBe(1);
-    const dense = merge(frameList(landscape), betweenList(landscape));
-    expect(spacingOf(dense)).toBe(0.5);
-    // About as many decoded with tier 2 in as without (2 MB each: about 150 MB at most)
-    const plain = wanted(frameList(landscape), 200, 1).length;
-    const tiered = wanted(dense, 200, 1, 0, 0.5).length;
-    expect(tiered).toBeLessThanOrEqual(plain + 2);
-    expect(Math.max(plain, tiered) * ((960 * 540 * 4) / 1e6)).toBeLessThanOrEqual(150);
+    // Level 1 every second frame; level 2's in, every frame (WEBSITE 30)
+    const light = frameList(landscape, 2);
+    expect(spacingOf(light)).toBe(2);
+    expect(
+      spacingOf(
+        merge(
+          light,
+          frameList(sharpWalk).filter((i) => i % 2),
+        ),
+      ),
+    ).toBe(1);
   });
 });
 
 describe("the first visit's intro (WEBSITE 25)", () => {
-  it('fetches every introEvery-th frame and the last, as one file, in order', () => {
-    expect(introPack.every).toBe(loading.introEvery);
-    const last = landscape.count - 1;
-    const want = frameList(landscape).filter((i) => i % loading.introEvery === 0 || i === last);
-    expect(introPack.frames).toEqual(want);
-    expect(introPack.sizes).toHaveLength(want.length);
+  it("has level 1's set as one file, the intro's part first (WEBSITE 30)", () => {
+    for (const [name, sequence] of [
+      ['light', landscape],
+      ['light-portrait', portrait],
+    ] as const) {
+      const pack = walkPacks[name];
+      const set = frameList(sequence, sequence.every);
+      // Every frame of the set once
+      expect(
+        [...pack.frames].sort((a, b) => a - b),
+        name,
+      ).toEqual(set);
+      // The intro's part: every twelfth frame and the last, then the first scene, from the top
+      const intro = pack.frames.slice(0, pack.intro);
+      const thin = (i: number) => i % 12 === 0 || i === 380;
+      expect(intro.filter(thin)).toEqual(set.filter(thin));
+      expect(intro.filter((i) => !thin(i))).toEqual(set.filter((i) => !thin(i) && i <= 40));
+      expect(pack.frames.slice(pack.intro)).toEqual(set.filter((i) => !intro.includes(i)));
+    }
   });
 
-  it("holds exactly the frames' bytes, end to end (run scripts/walk-pack.mjs after a render)", () => {
-    const file = readFileSync(`public${introPack.path}`);
-    let at = 0;
-    introPack.frames.forEach((frame, n) => {
-      const own = readFileSync(`public${framePath(landscape, frame)}`);
-      expect(introPack.sizes[n]).toBe(own.length);
-      expect(file.subarray(at, at + own.length).equals(own)).toBe(true);
-      at += own.length;
-    });
-    expect(statSync(`public${introPack.path}`).size).toBe(at);
-    // And its AVIF twin, from the files the walk asks for in AVIF (WEBSITE 29: the first frame, which
-    // the page preloads, stays WebP)
-    const avif = readFileSync(`public${introPack.avifPath}`);
-    at = 0;
-    frameFormat.avif = true;
-    try {
-      introPack.frames.forEach((frame, n) => {
-        const own = readFileSync(`public${frameUrl(landscape, frame).split('?')[0]}`);
-        expect(introPack.avifSizes[n]).toBe(own.length);
-        expect(avif.subarray(at, at + own.length).equals(own)).toBe(true);
+  it("holds exactly the frames' bytes, end to end (run scripts/walk-levels.mjs after a render)", () => {
+    const check = (path: string, sequence: typeof landscape, sizes: number[], frames: number[]) => {
+      const file = readFileSync(`public${path}`);
+      let at = 0;
+      frames.forEach((frame, n) => {
+        const own = readFileSync(`public${frameUrl(sequence, frame).split('?')[0]}`);
+        expect(sizes[n]).toBe(own.length);
+        expect(file.subarray(at, at + own.length).equals(own)).toBe(true);
         at += own.length;
       });
+      expect(statSync(`public${path}`).size).toBe(at);
+    };
+    const { light } = walkPacks;
+    const phone = walkPacks['light-portrait'];
+    check(light.webp, landscape, light.webpSizes, light.frames);
+    check(phone.webp, portrait, phone.webpSizes, phone.frames);
+    // And the AVIF one, from the files the walk asks for in AVIF (the first frame stays WebP)
+    frameFormat.avif = true;
+    try {
+      check(light.avif!, landscape, light.avifSizes, light.frames);
     } finally {
       frameFormat.avif = false;
     }
-    expect(avif.length).toBe(at);
+  });
+
+  it('keeps to the budgets (WEBSITE 30)', () => {
+    const MB = (list: number[]) => list.reduce((sum, n) => sum + n, 0) / 1e6;
+    const { light } = walkPacks;
+    const phone = walkPacks['light-portrait'];
+    // The intro's part under 1 MB with the page; level 1 under 3 MB, a phone's under 4
+    expect(MB(light.avifSizes.slice(0, light.intro))).toBeLessThan(0.7);
+    expect(MB(light.avifSizes)).toBeLessThan(3);
+    expect(MB(phone.webpSizes)).toBeLessThan(4);
+    // The whole background on a computer, level 1 and level 2, under 8 MB
+    const sharp = frameList(sharpWalk).map(
+      (i) => statSync(`public${framePath(sharpWalk, i)}`).size,
+    );
+    expect(MB(light.avifSizes) + MB(sharp)).toBeLessThan(8);
   });
 
   it('is decided before the first paint by the same key the walk notes', () => {
     // The script reads the key the walk writes (src/motion/walk.ts, remember)
-    expect(INTRO_SCRIPT).toContain(JSON.stringify(heldKey(landscape, 0).slice(0, -1)));
+    expect(INTRO_SCRIPT).toContain(JSON.stringify(heldKey(landscape, landscape.every ?? 1)));
     expect(INTRO_SCRIPT).toContain('prefers-reduced-motion: reduce');
     expect(INTRO_SCRIPT).toContain('saveData');
     expect(INTRO_SCRIPT).toContain(`innerWidth<${loading.phoneWidth}`);
   });
 
-  it("gives the phone's set the same frames, since its stride divides introEvery", () => {
-    expect(loading.introEvery % loading.phoneStride).toBe(0);
-    const phone = new Set(frameList(landscape, loading.phoneStride));
-    for (const frame of introPack.frames) expect(phone.has(frame)).toBe(true);
-  });
-
   it('runs the script without error, and opens only when nothing is noted', () => {
-    const run = (stored: Record<string, string>, width: number, reduce = false) => {
+    const key = heldKey(landscape, landscape.every ?? 1);
+    const run = (
+      stored: Record<string, string>,
+      width: number,
+      { reduce = false, connection = {} as Record<string, unknown>, height = 900 } = {},
+    ) => {
       const root = { dataset: {} as Record<string, string> };
       const held = new Set<string>();
+      const preloads: { href: string; fetchPriority?: string }[] = [];
       const win: { __introRelease?: () => void } = {};
       const env = {
-        document: { documentElement: root },
-        navigator: {},
+        document: {
+          documentElement: root,
+          createElement: () => ({}),
+          head: { appendChild: (link: { href: string }) => preloads.push(link) },
+        },
+        navigator: { connection },
         innerWidth: width,
+        innerHeight: height,
         matchMedia: () => ({ matches: reduce }),
-        localStorage: { getItem: (key: string) => stored[key] ?? null },
+        localStorage: { getItem: (k: string) => stored[k] ?? null },
         window: win,
         setTimeout: () => 0,
         addEventListener: (type: string, _: unknown, o: AddEventListenerOptions) => {
@@ -371,24 +399,53 @@ describe("the first visit's intro (WEBSITE 25)", () => {
         win.__introRelease!();
         expect(held.size).toBe(0);
       } else expect(held.size).toBe(0);
-      return root.dataset.walkGate;
+      return { gate: root.dataset.walkGate, level: root.dataset.walkLevel, preloads };
     };
-    expect(run({}, 1440)).toBe('open');
-    expect(run({ [heldKey(landscape, 1)]: '1' }, 1440)).toBeUndefined();
-    // A phone: never an intro, its walk is a drawing (WEBSITE 27)
-    expect(run({}, 390)).toBeUndefined();
-    expect(run({ [heldKey(landscape, 1)]: '1' }, 390)).toBeUndefined();
-    expect(run({}, 1440, true)).toBeUndefined();
+    expect(run({}, 1440).gate).toBe('open');
+    expect(run({ [key]: '1' }, 1440).gate).toBeUndefined();
+    // A phone: never an intro, its walk shows what it holds as it comes
+    expect(run({}, 390, { height: 844 }).gate).toBeUndefined();
+    expect(run({}, 1440, { reduce: true }).gate).toBeUndefined();
+    // The first frame, asked for before the first paint: a computer's, at high priority; a phone's
+    // own when held upright; none under reduced motion
+    expect(run({}, 1440).preloads).toEqual([
+      expect.objectContaining({ href: frameUrl(landscape, 0), fetchPriority: 'high' }),
+    ]);
+    expect(run({}, 390, { height: 844 }).preloads).toEqual([
+      expect.objectContaining({ href: frameUrl(portrait, 0) }),
+    ]);
+    expect(run({}, 1440, { reduce: true }).preloads).toEqual([]);
+    // Level 0 (WEBSITE 30): no intro, no photo, not even the first frame
+    for (const connection of [{ saveData: true }, { effectiveType: '2g' }, { downlink: 1 }]) {
+      const out = run({}, 1440, { connection });
+      expect(out, JSON.stringify(connection)).toEqual({
+        gate: undefined,
+        level: '0',
+        preloads: [],
+      });
+    }
+    expect(run({ 'walk-level': '0' }, 1440).level).toBe('0');
+    // A line said to be fast enough, or forced to level 1: the intro as ever
+    expect(run({}, 1440, { connection: { downlink: 5, effectiveType: '4g' } }).gate).toBe('open');
+    expect(run({ 'walk-level': '1' }, 1440, { connection: { saveData: true } }).gate).toBe('open');
   });
 });
 
-describe('decoded memory (WEBSITE 25)', () => {
-  it('holds at most 150 MB of decoded frames, and room for what the walk keeps', () => {
-    const frameMB = (960 * 540 * 4) / 1e6;
-    expect(loading.maxDecoded * frameMB).toBeLessThanOrEqual(150);
-    // The window the walk keeps fits under the ceiling, tier 2 in or not
-    const dense = frameList(landscape).flatMap((i) => (i < 380 ? [i, i + 0.5] : [i]));
-    expect(wanted(frameList(landscape), 200, 1).length).toBeLessThanOrEqual(loading.maxDecoded);
-    expect(wanted(dense, 200, 1, 0, 0.5).length).toBeLessThanOrEqual(loading.maxDecoded);
+describe('decoded memory (WEBSITE 25, 30)', () => {
+  it('holds under 100 MB of decoded frames with the thumbnails, and room for what the walk keeps', () => {
+    const bytes = (w: number, h: number) => w * h * 4;
+    const thumbs = frameList(landscape, 2).filter((i) => i % loading.introEvery === 0 || i === 380);
+    const thumbMB =
+      (thumbs.length * bytes(loading.thumbWidth, (loading.thumbWidth * 9) / 16)) / 1e6;
+    expect(loading.decodedBytes / 1e6 + thumbMB).toBeLessThan(100);
+    // At most this many of level 2's (the largest) or of level 1's alone
+    const sharpCap = Math.floor(loading.decodedBytes / bytes(sharpWalk.width, sharpWalk.height));
+    const lightCap = Math.floor(loading.decodedBytes / bytes(landscape.width, landscape.height));
+    expect(sharpCap).toBeGreaterThanOrEqual(36);
+    // Level 1's window fits under its ceiling
+    expect(wanted(frameList(landscape, 2), 200, 1).length).toBeLessThanOrEqual(lightCap);
+    expect(loading.phoneMaxDecoded * (bytes(portrait.width, portrait.height) / 1e6)).toBeLessThan(
+      100,
+    );
   });
 });

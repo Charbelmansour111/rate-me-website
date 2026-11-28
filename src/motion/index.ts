@@ -1,7 +1,7 @@
 import { startHero } from './hero';
 import { startTactics } from './tactics';
 import { startPitchWalk } from './pitch-walk';
-import { chooseFormat, softwareRendering, startWalk, type Walk } from './walk';
+import { chooseFormat, chooseLevel, startWalk, type Walk } from './walk';
 import { gateWalk } from './walk-gate';
 
 /** What says someone is using the page: until then nothing needs GSAP or smooth scrolling. */
@@ -30,28 +30,38 @@ function whenStill(start: () => void, signal: AbortSignal) {
 
 export function startMotion(signal: AbortSignal) {
   const canvas = document.querySelector<HTMLCanvasElement>('[data-walk]');
-  // A phone plays its own portrait walk (WEBSITE 28), with no intro; the drawing (WEBSITE 27) stands
-  // in to save data, on a software renderer, or when the portrait set fails
+  // The walk's level (WEBSITE 30, src/motion/walk.ts chooseLevel): the drawing (0, src/motion/
+  // pitch-walk.ts) to save data, on a slow line or a software renderer, on a phone and a computer
+  // alike; it also takes over should the line prove too slow, or the set fail. Else level 1 (and
+  // level 2 behind it on a computer on a fast line)
   const phone = matchMedia('(max-width: 47.99rem)').matches;
-  const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
-  const drawn = phone && (Boolean(connection?.saveData) || softwareRendering());
-  if (canvas && drawn) startPitchWalk(canvas, signal);
+  const drawn = Boolean(canvas) && chooseLevel() === 0;
+  if (canvas && drawn) {
+    document.documentElement.dataset.walkLevel = '0';
+    startPitchWalk(canvas, signal);
+  }
+  const toDrawing = () => startPitchWalk(canvas!, signal);
   // On a computer the walk's file format first (AVIF where it decodes, WEBSITE 29): a few
-  // milliseconds. A phone's portrait set is WebP alone: it starts at once, as before, and never
-  // wakes an AVIF decoder (on a phone's processor that cost Lighthouse about 100 ms of TBT)
+  // milliseconds. A phone's set is WebP alone (WEBSITE 30: as light as its AVIF, and quicker to
+  // decode): it starts at once and never wakes an AVIF decoder
   const walkReady: Promise<Walk | undefined> =
     !canvas || drawn
       ? Promise.resolve(undefined)
       : phone
-        ? Promise.resolve(startWalk(canvas, signal, () => startPitchWalk(canvas, signal)))
-        : chooseFormat().then(() => (signal.aborted ? undefined : startWalk(canvas, signal)));
+        ? Promise.resolve(startWalk(canvas, signal, toDrawing))
+        : chooseFormat().then(() =>
+            signal.aborted ? undefined : startWalk(canvas, signal, toDrawing),
+          );
   // A first visit's intro while the frames come (src/motion/walk-gate.ts); no walk, no intro
   void walkReady.then((walk) => {
     if (signal.aborted) return;
     if (walk) gateWalk(walk, signal);
-    else if (document.documentElement.dataset.walkGate === 'open') {
+    else {
+      // The drawing, or no walk: nothing to wait for
+      if (document.documentElement.dataset.walkGate === 'open') {
+        (window as Window & { __introRelease?: () => void }).__introRelease?.();
+      }
       document.documentElement.dataset.walkGate = 'none';
-      (window as Window & { __introRelease?: () => void }).__introRelease?.();
     }
   });
   const hero = document.querySelector<HTMLElement>('[data-hero-drill]');

@@ -31,8 +31,8 @@ const HOLD = 2000;
  * At rest, once the page has stopped, the nearest frame shows alone.
  *
  * The quality governor watches the median time of the last screen frames: slower than SLOW ms,
- * the walk does less (no tier 2, then no blending, then half resolution: src/motion/walk.ts,
- * quality); after HOLD ms of good frames, a step back. Not where the page forces it (`walk-quality`
+ * the walk does less (no level 2, then no blending, then half resolution, then the drawing:
+ * src/motion/walk.ts, quality); after HOLD ms of good frames, a step back (never from the drawing). Not where the page forces it (`walk-quality`
  * in localStorage, as the tests do).
  */
 export function scrubWalk(
@@ -85,11 +85,12 @@ export function scrubWalk(
     sorted.sort();
     const median = sorted[FRAMES >> 1];
     const level = picture.quality();
-    if (median > SLOW && level < 3) {
+    // Past half resolution (3), the drawing (4, WEBSITE 30): still too slow, the photos go
+    if (median > SLOW && level < 4) {
       picture.quality(level + 1);
       filled = 0;
       good = 0;
-    } else if (median < GOOD && level > 0) {
+    } else if (median < GOOD && level > 0 && level < 4) {
       good += dt;
       if (good >= HOLD) {
         picture.quality(level - 1);

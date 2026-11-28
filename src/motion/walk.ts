@@ -7,10 +7,11 @@ import {
   loading,
   pairWindow,
   sceneAt,
+  sharpWalk,
   type Sequence,
   type Shape,
 } from '@/config/journey.config';
-import { introPack } from '@/config/walk-pack';
+import { walkPacks } from '@/config/walk-pack';
 
 import {
   apart,
@@ -22,7 +23,6 @@ import {
   outward,
   spacingOf,
   strideFor,
-  tierTwo,
   wanted,
 } from './walk-frames';
 
@@ -57,6 +57,9 @@ export function softwareRendering() {
   }
 }
 
+/** How long level 1's file comes before the line is judged too slow for it (WEBSITE 30). */
+const SLOW_AFTER = 1500;
+
 /** A one-pixel AVIF: decoded, the browser takes the walk's AVIF frames (WEBSITE 29). */
 const AVIF =
   'data:image/avif;base64,AAAAIGZ0eXBhdmlmAAAAAGF2aWZtaWYxbWlhZk1BMUIAAADybWV0YQAAAAAAAAAoaGRscgAAAAAAAAAAcGljdAAAAAAAAAAAAAAAAGxpYmF2aWYAAAAADnBpdG0AAAAAAAEAAAAeaWxvYwAAAABEAAABAAEAAAABAAABGgAAAB0AAAAoaWluZgAAAAAAAQAAABppbmZlAgAAAAABAABhdjAxQ29sb3IAAAAAamlwcnAAAABLaXBjbwAAABRpc3BlAAAAAAAAAAIAAAACAAAAEHBpeGkAAAAAAwgICAAAAAxhdjFDgQ0MAAAAABNjb2xybmNseAACAAIAAYAAAAAXaXBtYQAAAAAAAAABAAEEAQKDBAAAACVtZGF0EgAKCBgANogQEAwgMg8f8D///8WfhwB8+ErK42A=';
@@ -82,13 +85,68 @@ export async function chooseFormat() {
   }
 }
 
+type Connection = { saveData?: boolean; effectiveType?: string; downlink?: number };
+const connectionOf = () => (navigator as Navigator & { connection?: Connection }).connection;
+
+/** A level forced with localStorage `walk-level` (0, 1 or 2), as the tests and the measures do. */
+function forcedLevel() {
+  try {
+    const forced = localStorage.getItem('walk-level');
+    return forced === '0' || forced === '1' || forced === '2' ? Number(forced) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The walk's level to start at (WEBSITE 30): 0, the drawing, no photo (to save data, on 2G, on a
+ * line the browser puts under `loading.drawingMbps`: the page's first script says so on <html
+ * data-walk-level>; on a software renderer); else 1. Level 2 comes later, once level 1's file has
+ * shown how fast the line is (see `sharpAllowed`). Reduced motion never runs the motion code: CSS
+ * shows the still drawing.
+ */
+export function chooseLevel(): 0 | 1 {
+  const forced = forcedLevel();
+  if (forced !== undefined) return forced === 0 ? 0 : 1;
+  if (document.documentElement.dataset.walkLevel === '0') return 0;
+  const connection = connectionOf();
+  if (connection?.saveData || /^(slow-2g|2g)$/.test(connection?.effectiveType ?? '')) return 0;
+  if (connection?.downlink && connection.downlink < loading.drawingMbps) return 0;
+  return softwareRendering() ? 0 : 1;
+}
+
+/** Where a visit notes how fast its line carried level 1's file, for the next (Mbit/s). */
+const RATE_KEY = 'walk-mbps';
+
+/**
+ * Whether level 2 may follow level 1 (WEBSITE 30): a computer, AVIF, and a line measured at
+ * `loading.sharpMbps` or more (this visit's level 1 file, else the last visit's).
+ */
+export function sharpAllowed(phone: boolean, mbps: number | undefined) {
+  const forced = forcedLevel();
+  if (forced !== undefined) return forced === 2 && frameFormat.avif;
+  if (phone || !frameFormat.avif || connectionOf()?.saveData) return false;
+  let rate = mbps;
+  try {
+    rate ??= Number(localStorage.getItem(RATE_KEY)) || undefined;
+  } catch {}
+  return rate !== undefined && rate >= loading.sharpMbps;
+}
+
 const idle = (run: () => void) => {
   if ('requestIdleCallback' in window) requestIdleCallback(run, { timeout: 1000 });
   else setTimeout(run, 100);
 };
 
 /** A frame, decoded. */
-type Frame = { source: CanvasImageSource; width: number; height: number; close?: () => void };
+type Frame = {
+  source: CanvasImageSource;
+  width: number;
+  height: number;
+  close?: () => void;
+  /** From level 2's set (WEBSITE 30). */
+  sharp?: boolean;
+};
 
 /** Decodes a frame on the page, where there is no worker: the browser still decodes off-thread. */
 async function decodeHere(url: string): Promise<Frame> {
@@ -171,9 +229,16 @@ function frameDecoder(onStored: (count: number, urls: string[]) => void, signal:
     /**
      * Several frames in one file (src/config/walk-pack.ts), fetched here, where it can start before
      * the worker's own code is in: each frame goes to the worker as its bytes come in, kept under
-     * its own address. Not when most of them are in the cache already.
+     * its own address. Not when most of them are in the cache already. It measures the line as the
+     * file comes (WEBSITE 30): slower than `loading.drawingMbps` over its first `SLOW_AFTER` ms,
+     * `onSlow` decides (the drawing takes over: the file stops). Resolves to the line's speed, in
+     * Mbit/s, once the whole file is in (undefined if it was not fetched or did not finish).
      */
-    async pack(url: string, files: { url: string; size: number }[]) {
+    async pack(
+      url: string,
+      files: { url: string; size: number }[],
+      { priority = 'high', onSlow }: { priority?: 'high' | 'low'; onSlow?: () => boolean } = {},
+    ): Promise<number | undefined> {
       if (!worker) return;
       const urls = files.map((file) => file.url);
       worker.postMessage({ type: 'expect', urls });
@@ -183,10 +248,13 @@ function frameDecoder(onStored: (count: number, urls: string[]) => void, signal:
         const kept = await Promise.all(urls.map((one) => store.match(one)));
         if (kept.filter(Boolean).length > urls.length / 2) throw new Error('held');
       } catch (error) {
-        if ((error as Error).message === 'held') return worker?.postMessage({ type: 'drop', urls });
+        if ((error as Error).message === 'held') {
+          worker?.postMessage({ type: 'drop', urls });
+          return;
+        }
       }
       try {
-        const response = await fetch(url, { priority: 'high' } as RequestInit);
+        const response = await fetch(url, { priority } as RequestInit);
         if (!response.ok || !response.body) throw new Error(`HTTP ${response.status}`);
         const reader = response.body.getReader() as ReadableStreamDefaultReader<
           Uint8Array<ArrayBuffer>
@@ -195,11 +263,24 @@ function frameDecoder(onStored: (count: number, urls: string[]) => void, signal:
         let partsFrom = 0;
         let received = 0;
         let start = 0;
+        /** From the first bytes: the wait for the server is no part of the line's speed. */
+        let firstAt = 0;
+        let judged = false;
+        const rate = () => (received * 8) / Math.max(1, performance.now() - firstAt) / 1000;
         for (;;) {
           const { done, value } = await reader.read();
           if (value) {
             parts.push(value);
+            if (!received) firstAt = performance.now();
             received += value.length;
+          }
+          // Slow: the drawing instead (level 0), the rest of the file not taken
+          if (!judged && !done && received && performance.now() - firstAt >= SLOW_AFTER) {
+            judged = true;
+            if (rate() < loading.drawingMbps && onSlow?.()) {
+              void reader.cancel();
+              return;
+            }
           }
           // Every frame whose bytes are all in
           while (next < files.length && start + files[next].size <= received) {
@@ -217,6 +298,8 @@ function frameDecoder(onStored: (count: number, urls: string[]) => void, signal:
           if (done || signal.aborted) break;
         }
         if (next < files.length && !signal.aborted) throw new Error('short');
+        // The whole file: how fast it came, the first bytes' share left out
+        return received > files[0].size ? rate() : undefined;
       } catch {
         worker?.postMessage({ type: 'drop', urls: urls.slice(next) });
       }
@@ -246,9 +329,11 @@ type Reel = {
   sequence: Sequence;
   stride: number;
   all: number[];
-  /** The set at its stride (tier 1) and tier 2 (src/motion/walk-frames.ts, tierTwo). */
+  /** The set at its stride (tier 1, level 1) and level 2's frames (tier 2, WEBSITE 30). */
   tier1: number[];
   tier2: number[];
+  /** Positions whose level 2 frame failed: their level 1 frame stays. */
+  dull: Set<number>;
   /** The frames of each tier the worker holds. */
   held1: Set<number>;
   held2: Set<number>;
@@ -307,8 +392,8 @@ export type Walk = {
   glance(progress: number): void;
   /**
    * How much the walk does (src/motion/walk-scroll.ts, the quality governor): 0 all; 1 without
-   * tier 2; 2 without blending (a cut between frames); 3 at half resolution too. Where it starts
-   * (light: 3 on a software renderer or to save data).
+   * level 2's frames (WEBSITE 30); 2 without blending (a cut between frames); 3 at half resolution
+   * too; 4 the drawing instead, for good (level 0).
    */
   quality(level?: number): number;
 };
@@ -321,7 +406,10 @@ export type Walk = {
 export function startWalk(
   canvas: HTMLCanvasElement,
   signal: AbortSignal,
-  /** On a phone, when its portrait set fails: the drawing takes over (WEBSITE 28). */
+  /**
+   * Level 0, the drawing (WEBSITE 28, 30): when the set fails, the line is too slow for level 1's
+   * file, or the frames too slow to draw.
+   */
   fallback?: () => void,
 ): Walk | undefined {
   const root = document.documentElement;
@@ -335,17 +423,18 @@ export function startWalk(
   // filter, should a frame ever be drawn scaled (a turn to a set of another size)
   context.imageSmoothingEnabled = true;
   context.imageSmoothingQuality = 'high';
-  const connection = (
-    navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }
-  ).connection;
+  const connection = connectionOf();
   const saveData = Boolean(connection?.saveData);
   /** Below 4G: the thinned set, as on a phone. */
   const slow = ['slow-2g', '2g', '3g'].includes(connection?.effectiveType ?? '');
-  /**
-   * Tier 2 only on 4G or better, never to save data. A browser that does not say (Safari, Firefox)
-   * is taken to be on a good connection: it gets tier 2 after the whole set, as Chrome on 4G does.
-   */
-  const good = !saveData && (connection?.effectiveType ?? '4g') === '4g';
+  /** Level 2 on (WEBSITE 30): a computer's line measured fast enough (see `sharpAllowed`). */
+  let sharp = false;
+  /** Level 0 took over (a slow line, frames too slow to draw): the walk draws nothing more. */
+  let off = false;
+  /** Level 1's file is on its way or in (it is asked for once). */
+  let packed = false;
+  /** The intro waits on the first part of level 1's file (else on the frames round the walk). */
+  let fromPack = false;
   /** Until the first window round the walk is in, it is decoded a few at a time when quiet. */
   let warmed = false;
   let quiet = false;
@@ -403,12 +492,12 @@ export function startWalk(
    */
   let moving = false;
   let stillTimer = 0;
-  /** The quality governor's level (see Walk.quality); light from the start where it must be. */
-  let level = saveData || softwareRendering() ? 3 : 0;
+  /** The quality governor's level (see Walk.quality): 0 all, 1 without level 2's frames, ... */
+  let level = 0;
 
   /**
-   * Files the worker has come to hold: tier 2 frames join the walk as they arrive, and once the
-   * whole set is held, tier 2 is asked for.
+   * Files the worker has come to hold: level 2's frames join the walk as they arrive (in between
+   * level 1's, or in place of one), and once level 1's set is whole, level 2 is asked for.
    */
   function stored(count: number, urls: string[]) {
     canvas.dataset.stored = String(count);
@@ -435,15 +524,15 @@ export function startWalk(
       if (one === reel) {
         canvas.dataset.dense = String(one.held2.size);
         // Their bytes are here: the thumbnail track, when the page is still
-        if (thumbs.size < introPack.frames.length) idle(loadThumbs);
+        if (thumbs.size < thumbList(one).length) idle(loadThumbs);
         // The intro's frames are in: now the rest of the set
-        if (filling && !introIn && introSet(one).every((i) => heldIn(one, i))) {
+        if (filling && !introIn && introSet(one).every((i) => one.held1.has(i))) {
           introIn = true;
           fetchAll(one);
         }
         // Held whole: a later visit finds it in the Cache API and has no intro
         if (whole) remember(one);
-        // The set is held: now tier 2, from where the walk is
+        // Level 1 is held: now level 2, from where the walk is
         if (one.tier2.length && whole && !one.askedTwo) {
           one.askedTwo = true;
           fetchAll(one);
@@ -452,43 +541,55 @@ export function startWalk(
     }
   }
 
+  /** Level 2's frames on show: on, and the quality governor has not stepped down. */
+  const sharpShown = () => sharp && level < 1;
+
   /**
-   * The frames a reel can show: its set and the tier 2 frames held; on a first visit, until the set
-   * is whole, only the frames of it held, so the walk moves on what is here (thinner where the rest
-   * has not come yet) and never waits on the network.
+   * The frames a reel can show: its set and level 2's frames held between them; on a first visit,
+   * until the set is whole, only the frames of it held, so the walk moves on what is here (thinner
+   * where the rest has not come yet) and never waits on the network.
    */
   function listOf(one: Reel) {
-    const two = level >= 1 ? [] : [...one.held2].sort((a, b) => a - b);
-    if (!filling || one.held1.size === one.tier1.length) return merge(one.tier1, two);
+    const base =
+      !filling || one.held1.size === one.tier1.length
+        ? one.tier1
+        : [...one.held1].sort((a, b) => a - b);
+    if (!sharpShown() || !one.held2.size) return base;
+    const inSet = new Set(one.tier1);
     return merge(
-      [...one.held1].sort((a, b) => a - b),
-      two,
+      base,
+      [...one.held2].filter((i) => !inSet.has(i)).sort((a, b) => a - b),
     );
   }
 
-  /** A frame of either tier, its bytes held. */
-  const heldIn = (one: Reel, i: number) => (one.held1.has(i) ? true : one.held2.has(i));
+  /** The file a position is decoded from: level 2's where it is held and shown, else level 1's. */
+  const sharpAt = (one: Reel, i: number) => sharpShown() && one.held2.has(i) && !one.dull.has(i);
+  const urlOf = (one: Reel, i: number) =>
+    sharpAt(one, i) ? frameUrl(sharpWalk, i) : frameUrl(one.sequence, i);
+
+  /** Every `loading.introEvery`-th frame of the set: the thumbnail track (a computer). */
+  const thumbList = (one: Reel) =>
+    one.tier1.filter((i) => i % loading.introEvery === 0 || i === one.tier1[one.tier1.length - 1]);
+
+  /** Level 1's file for a reel (src/config/walk-pack.ts). */
+  const packOf = (one: Reel) =>
+    walkPacks[one.sequence === journey.portrait ? 'light-portrait' : 'light'];
 
   /**
-   * The intro's frames: every `loading.introEvery`-th of the set, those round the walk, and (WEBSITE
-   * 29) on a computer both tiers of the scene ahead, to `loading.introAhead` frames on.
+   * The intro's frames: the first part of level 1's file (every twelfth frame, then the first
+   * scene); without the file (the page opened further down), every `loading.introEvery`-th of the
+   * set and those round the walk.
    */
   function introSet(one: Reel) {
+    if (fromPack) {
+      const pack = packOf(one);
+      return pack.frames.slice(0, pack.intro) as number[];
+    }
     const at = frameOf(one);
     const last = one.tier1[one.tier1.length - 1];
-    const ahead = (i: number) => i >= at - loading.introWindow && i <= at + loading.introAhead;
-    const scene = one.sequence === journey.portrait;
-    const two = good && level < 1 && !scene ? one.tier2.filter(ahead) : [];
-    return [
-      ...one.tier1.filter(
-        (i) =>
-          i % loading.introEvery === 0 ||
-          i === last ||
-          Math.abs(i - at) <= loading.introWindow ||
-          (!scene && ahead(i)),
-      ),
-      ...two,
-    ];
+    return one.tier1.filter(
+      (i) => i % loading.introEvery === 0 || i === last || Math.abs(i - at) <= loading.introWindow,
+    );
   }
 
   /** What is on the canvas: the set, its two frames and the fade in 255ths (the finest shown). */
@@ -499,18 +600,44 @@ export function startWalk(
   const narrow = matchMedia('(max-width: 47.99rem)');
 
   /**
-   * Where the in-between frames are not in yet (a first visit, WEBSITE 29), two whole frames apart
-   * never cut in one jump: at least a short crossfade (`loading.softGap` of the way either side of the
-   * middle). Half-frame pairs keep their own window.
+   * Never a cut in one jump: two neighbouring frames of every frame (level 2) at least a short
+   * crossfade (`loading.softGap` of the way either side of the middle); two of level 1's, every
+   * second frame apart or further while its file still comes, `loading.lightFade` (WEBSITE 30:
+   * softness, never a step).
    */
   function soften(window: number, span: number) {
-    return span > 0.99 && span < 2.01 ? Math.max(window, loading.softGap) : window;
+    if (span > 1.5) return Math.max(window, loading.lightFade);
+    return span > 0.99 && span < 1.01 ? Math.max(window, loading.softGap) : window;
   }
 
-  /** Sizes the canvas for a frame (half in light mode); whether it changed. */
+  /** A frame being replaced by its level 2 one where it is on show: it fades out (WEBSITE 30). */
+  let fading: { i: number; old: Frame; start: number } | undefined;
+  function fadeOut(i: number, old: Frame) {
+    fading?.old.close?.();
+    fading = { i, old, start: performance.now() };
+    const step = () => {
+      if (!fading || signal.aborted || off) return;
+      drawn = '';
+      if (performance.now() - fading.start >= loading.sharpFade) {
+        fading.old.close?.();
+        fading = undefined;
+        draw();
+        return;
+      }
+      draw();
+      requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+
+  /**
+   * Sizes the canvas for a frame (half in light mode); whether it changed. With level 2 on, at its
+   * size: level 1's frames are drawn up to it until theirs come (WEBSITE 30).
+   */
   function size(frame: Frame) {
     const scale = level >= 3 ? 0.5 : 1;
-    const [w, h] = [Math.round(frame.width * scale), Math.round(frame.height * scale)];
+    const base = shown.sequence === journey.landscape && sharpShown() ? sharpWalk : frame;
+    const [w, h] = [Math.round(base.width * scale), Math.round(base.height * scale)];
     if (canvas.width === w && canvas.height === h) return false;
     canvas.width = w;
     canvas.height = h;
@@ -535,6 +662,7 @@ export function startWalk(
    * and one frame alone is one draw.
    */
   function draw() {
+    if (off) return;
     if (reel.images.size) shown = reel;
     const { sequence, images } = shown;
     const at = position * (sequence.count - 1);
@@ -544,9 +672,10 @@ export function startWalk(
       resting || level >= 2 ? 0 : (from, to) => soften(pairWindow(sequence, from, to), to - from),
     );
     if (!mix) return;
-    // Never across a frame of the set between the two, decoded or not, but for one in-between not
-    // decoded yet (WEBSITE 29): the two frames either side blend over it; else the nearest alone
-    if (mix.from !== mix.to && mix.to - mix.from > 1.01 && apart(shown.all, mix.from, mix.to)) {
+    // Never across a frame of the set between the two, decoded or not, but for one not decoded yet
+    // (WEBSITE 29, 30: level 2's between level 1's): the two either side blend over it; else the
+    // nearest alone
+    if (mix.from !== mix.to && mix.to - mix.from > 2.01 && apart(shown.all, mix.from, mix.to)) {
       const only = at - mix.from <= mix.to - at ? mix.from : mix.to;
       mix = { from: only, to: only, alpha: 0 };
     }
@@ -567,6 +696,12 @@ export function startWalk(
         paint(below, 1);
         if (fade > 0) paint(images.get(mix.to)!, fade / 255);
       }
+      // A level 1 frame on show that its level 2 one has just replaced: over it, fading out
+      if (fading && (fading.i === mix.from || fading.i === mix.to)) {
+        const share = mix.from === mix.to ? 1 : fading.i === mix.from ? 1 - mix.alpha : mix.alpha;
+        const t = Math.min(1, (performance.now() - fading.start) / loading.sharpFade);
+        if (share * (1 - t) > 0.004) paint(fading.old, share * (1 - t));
+      }
       context!.globalAlpha = 1;
       // The blend: the tests read it.
       canvas.dataset.blend = `${mix.from} ${mix.to} ${mix.alpha.toFixed(3)}`;
@@ -575,6 +710,9 @@ export function startWalk(
     canvas.dataset.at = (position * (sequence.count - 1)).toFixed(3);
     mark(canvas, 'frame', String(nearest(images.keys(), frameAt(sequence, position))));
     mark(canvas, 'shape', sequence === journey.portrait ? 'portrait' : 'landscape');
+    // The level on show (WEBSITE 30), and whether the frame mostly on show is level 2's
+    mark(canvas, 'level', sharpShown() ? '2' : '1');
+    mark(canvas, 'sharp', images.get(fade > 127 ? mix.to : mix.from)?.sharp ? '1' : '0');
     mark(root, 'scene', sceneAt(position));
   }
 
@@ -591,18 +729,25 @@ export function startWalk(
         (from.sequence === journey.portrait ? loading.phoneScale : 1),
     );
 
-  /** At most this many decoded or on their way: fewer on a phone (WEBSITE 28: iOS Safari). */
-  const cap = (from: Reel) =>
-    from.sequence === journey.portrait ? loading.phoneMaxDecoded : loading.maxDecoded;
+  /**
+   * At most this many decoded or on their way: `loading.decodedBytes` of the largest frames in use
+   * (WEBSITE 30: under 100 MB with the thumbnails), fewer on a phone (WEBSITE 28: iOS Safari).
+   */
+  const cap = (from: Reel) => {
+    const big = from.sequence === journey.landscape && sharp ? sharpWalk : from.sequence;
+    const most = Math.floor(loading.decodedBytes / (big.width * big.height * 4));
+    return from.sequence === journey.portrait ? Math.min(loading.phoneMaxDecoded, most) : most;
+  };
 
   /** Says, for the tests, whether every frame around the walk's position is in. */
   function markReady(from: Reel) {
-    // As many as may be held decoded, the nearest first (loading.maxDecoded)
+    // As many as may be held decoded, the nearest first (cap)
     const at = frameOf(from);
     const list = want(from)
       .sort((a, b) => Math.abs(a - at) - Math.abs(b - at))
       .slice(0, cap(from));
     const missing = list.some((i) => !from.images.has(i) && !from.broken.has(i));
+    canvas.dataset.cap = String(cap(from));
     mark(canvas, 'ready', missing ? 'false' : 'true');
     canvas.dataset.loaded = String(from.images.size);
     canvas.dataset.decoded = String(from.images.size + from.pending.size);
@@ -616,13 +761,22 @@ export function startWalk(
   function toLoad(from: Reel) {
     const at = frameOf(from) + (speed > from.stride ? direction * speed * 4 : 0);
     const close = (i: number) => Math.abs(i - at) <= loading.window;
-    // While the page moves, the frames of the set before the in-betweens (WEBSITE 29): the walk
-    // moves on through those, and tier 2 fills in behind as the lanes allow
+    // While the page moves, the frames of the set before level 2's between them (WEBSITE 29): the
+    // walk moves on through those, and level 2 fills in behind as the lanes allow
     const between = (i: number) => (moving && i % from.stride !== 0 ? 1 : 0);
+    // A level 1 frame decoded whose level 2 one is held: decoded again from that, when still
+    // (WEBSITE 30), after every frame missing
+    const dull = (i: number) => (from.images.has(i) ? 1 : 0);
     return want(from)
-      .filter((i) => !from.images.has(i) && !from.pending.has(i) && !from.broken.has(i))
+      .filter(
+        (i) =>
+          (!from.images.has(i) || (!moving && sharpAt(from, i) && !from.images.get(i)!.sharp)) &&
+          !from.pending.has(i) &&
+          !from.broken.has(i),
+      )
       .sort(
         (a, b) =>
+          dull(a) - dull(b) ||
           between(a) - between(b) ||
           Number(close(b)) - Number(close(a)) ||
           Math.abs(a - at) - Math.abs(b - at),
@@ -630,8 +784,8 @@ export function startWalk(
   }
 
   /**
-   * Room for one more decoded frame (WEBSITE 25): never more than `loading.maxDecoded` held or on
-   * their way, those the walk waits on included (2 MB each, about 150 MB). When full, the frame
+   * Room for one more decoded frame (WEBSITE 25): never more than `cap` held or on
+   * their way, those the walk waits on included (WEBSITE 30: under 100 MB). When full, the frame
    * furthest from the walk makes way, if it is further than this one; the two on show never do.
    */
   function makeRoom(from: Reel, i: number) {
@@ -657,25 +811,39 @@ export function startWalk(
   }
 
   async function load(from: Reel, i: number) {
-    if (!makeRoom(from, i)) return;
+    // A frame decoded again from level 2's file takes no more room
+    if (!from.images.has(i) && !makeRoom(from, i)) return;
     from.pending.add(i);
+    const isSharp = sharpAt(from, i);
     let frame: Frame | undefined;
     try {
-      frame = await decoder.decode(frameUrl(from.sequence, i));
+      frame = await decoder.decode(urlOf(from, i));
+      frame.sharp = isSharp;
     } catch {
       // The frames either side stand in.
     } finally {
       from.pending.delete(i);
     }
     if (!frame) {
+      // Level 2's file failed: level 1's stays, or is decoded instead
+      if (isSharp) {
+        from.dull.add(i);
+        return pump(from);
+      }
       from.broken.add(i);
       return failed(from);
     }
-    if (signal.aborted) return frame.close?.();
+    if (signal.aborted || off) return frame.close?.();
     // Left behind while it was on its way: not needed now
     if (!want(from).includes(i)) frame.close?.();
     else {
+      const before = from.images.get(i);
       from.images.set(i, frame);
+      // Its level 1 frame: faded out where it is on show (no pop), else let go
+      if (before) {
+        if (from === shown && onShow.has(i)) fadeOut(i, before);
+        else before.close?.();
+      }
       // Drawn only if it is one of the two on show, or the first: the rest wait for the scroll.
       if (from === reel && (from.images.size === 1 || Math.abs(i - frameOf(from)) <= from.stride)) {
         draw();
@@ -685,17 +853,36 @@ export function startWalk(
     pump(from);
   }
 
+  /**
+   * Level 0 (WEBSITE 30): the drawing takes over the canvas (a slow line, a set that does not load,
+   * frames too slow to draw), and the walk lets go of everything.
+   */
+  function toDrawing() {
+    if (off || !fallback) return false;
+    off = true;
+    decoder.stop();
+    fading?.old.close?.();
+    fading = undefined;
+    for (const one of reels.values()) {
+      for (const frame of one.images.values()) frame.close?.();
+      one.images.clear();
+    }
+    for (const frame of thumbs.values()) frame.close?.();
+    thumbs.clear();
+    root.dataset.walkLevel = '0';
+    canvas.dataset.level = '0';
+    fallback();
+    return true;
+  }
+
   /** No frame of a set came in: the portrait set gives way to the landscape one, which to stills. */
   function failed(from: Reel) {
     if (from.images.size || from.pending.size || toLoad(from).length) return pump(from);
+    // The drawing takes over (a phone never falls back to the landscape set)
+    if (toDrawing()) return;
     if (from.sequence !== journey.portrait) {
       root.dataset.journey = 'off';
       return;
-    }
-    // A phone never falls back to the landscape set: the drawing takes over
-    if (fallback) {
-      decoder.stop();
-      return fallback();
     }
     hasPortrait = false;
     pick();
@@ -707,8 +894,12 @@ export function startWalk(
    * page's own first work never waits behind them (WEBSITE 23: Lighthouse).
    */
   function pump(from: Reel) {
-    if (!started || signal.aborted || from !== reel) return;
+    if (!started || signal.aborted || off || from !== reel) return;
     if (!warmed && canvas.dataset.ready === 'true' && from.images.size) warmed = true;
+    if (warmed && sharpWaits) {
+      sharpWaits = false;
+      sharpen();
+    }
     if (!warmed) {
       if (quiet) return;
       quiet = true;
@@ -731,23 +922,23 @@ export function startWalk(
 
   /**
    * The files of the set to fetch in the background, from where the walk is outward; once they are
-   * all held, tier 2 the same way, on a good connection. Not when saving data: only what the walk
-   * shows.
+   * all held, level 2's the same way (WEBSITE 30). Not when saving data: only what the walk shows.
    */
   function fetchAll(from: Reel, nearOnly = false) {
-    if (!started || saveData) return;
+    if (!started || saveData || off) return;
     const at = frameOf(from);
     fetchedFrom = at;
     const whole = from.held1.size === from.tier1.length;
     // A first visit: the intro's frames alone, those round the walk first, so nothing else takes
     // the connection from them; the rest once they are in (see `stored`)
     const intro = filling && !whole && !introIn ? outward(introSet(from), at) : [];
-    // Then (WEBSITE 29) the frames near where the walk is, both tiers, more ahead of the way it goes
-    // than behind; then the rest of the set; then the rest of tier 2. While the page moves only the
-    // near ones are fetched (frames.worker.ts), so a visitor who keeps scrolling is never starved
-    // (A phone keeps its own order, WEBSITE 28: tier 2 once the set is whole, nothing while moving)
+    // Then (WEBSITE 29) the frames of the set near where the walk is, more ahead of the way it goes
+    // than behind; then the rest of the set; then level 2's, nearest first. While the page moves
+    // only the near ones are fetched (frames.worker.ts), so a visitor who keeps scrolling is never
+    // starved; level 2's only when it is still (idle time: they are an upgrade). A phone keeps its
+    // own order (WEBSITE 28: nothing while moving)
     const phoneSet = from.sequence === journey.portrait;
-    const two = good && level < 1 && (!phoneSet || whole) ? from.tier2 : [];
+    const two = from.askedTwo ? from.tier2 : [];
     const way = direction || 1;
     const close = (i: number) => {
       const d = (i - at) * way;
@@ -758,22 +949,23 @@ export function startWalk(
       : phoneSet
         ? []
         : // Ahead of the way it goes first, nearest first; then those behind
-          [...from.tier1.filter(close), ...two.filter(close)].sort((i, j) => {
+          from.tier1.filter(close).sort((i, j) => {
             const ahead = (k: number) => ((k - at) * way >= 0 ? 0 : 1000) + Math.abs(k - at);
             return ahead(i) - ahead(j);
           });
     if (nearOnly && !intro.length) {
       // Moving: the near frames not held yet, a short list (the page's work stays small)
-      const missing = near.filter((i) => !from.held1.has(i) && !from.held2.has(i));
+      const missing = near.filter((i) => !from.held1.has(i));
       decoder.near(missing.map((i) => frameUrl(from.sequence, i)));
       nearSent = true;
       return;
     }
     orderedFrom = at;
     nearSent = false;
-    const urls = (
-      intro.length ? intro : [...near, ...outward(from.tier1, at), ...outward(two, at)]
-    ).map((i) => frameUrl(from.sequence, i));
+    const urls = (intro.length ? intro : [...near, ...outward(from.tier1, at)]).map((i) =>
+      frameUrl(from.sequence, i),
+    );
+    if (!intro.length) urls.push(...outward(two, at).map((i) => frameUrl(sharpWalk, i)));
     // The intro waits on these: as many at once as the browser allows one server (HTTP/1.1)
     const parallel = intro.length
       ? loading.introFetchers
@@ -785,6 +977,72 @@ export function startWalk(
       parallel,
       near.map((i) => frameUrl(from.sequence, i)),
     );
+  }
+
+  /**
+   * Level 1's set as one file (WEBSITE 30), from the top: the intro's part first. Not when the page
+   * opens further down (the frames round it come one by one, nearest first), nor to save data. As
+   * it comes it says how fast the line is: too slow, the drawing; fast enough on a computer, level 2
+   * once level 1 is in.
+   */
+  function startPack() {
+    if (packed || off || saveData || !decoder.fetches) return;
+    packed = true;
+    const one = reel;
+    const phone = one.sequence === journey.portrait;
+    if (frameOf(one) > loading.introWindow) {
+      if (sharpAllowed(phone, undefined)) sharpen();
+      return;
+    }
+    const pack = packOf(one);
+    fromPack = true;
+    // Until it is in, the walk moves on the frames held (it never waits on the file)
+    filling = true;
+    for (const each of reels.values()) each.all = listOf(each);
+    const avif = frameFormat.avif && Boolean(one.sequence.avif);
+    void decoder
+      .pack(
+        `${avif ? pack.avif : pack.webp}?v=${one.sequence.rev}`,
+        pack.frames.map((i, n) => ({
+          url: frameUrl(one.sequence, i),
+          size: (avif ? pack.avifSizes : pack.webpSizes)[n],
+        })),
+        {
+          priority: phone ? 'low' : 'high',
+          onSlow: () => forcedLevel() === undefined && toDrawing(),
+        },
+      )
+      .then((mbps) => {
+        if (mbps !== undefined) {
+          canvas.dataset.mbps = mbps.toFixed(1);
+          try {
+            localStorage.setItem(RATE_KEY, mbps.toFixed(1));
+          } catch {}
+        }
+        if (!off && sharpAllowed(phone, mbps)) sharpen();
+      });
+  }
+
+  /** Level 2 waits for the first window round the walk to be decoded: the intro's frames first. */
+  let sharpWaits = false;
+
+  /** Level 2 on (WEBSITE 30): its frames join the landscape reel, fetched once level 1 is held. */
+  function sharpen() {
+    if (sharp) return;
+    if (!warmed) {
+      sharpWaits = true;
+      return;
+    }
+    sharp = true;
+    const one = reels.get('landscape');
+    if (!one) return;
+    one.tier2 = frameList(sharpWalk);
+    for (const at of one.tier2) one.byUrl.set(frameUrl(sharpWalk, at), { tier: 2, at });
+    drawn = '';
+    if (one.held1.size === one.tier1.length && !one.askedTwo) {
+      one.askedTwo = true;
+      fetchAll(one);
+    }
   }
 
   /**
@@ -825,14 +1083,11 @@ export function startWalk(
       const phone = innerWidth < loading.phoneWidth;
       const stride = strideFor(sequence, { phone, saveData, slow });
       const tier1 = frameList(sequence, stride);
-      // Tier 2 on a good connection, and on a phone only where the phone thinned the set
-      const tier2 =
-        good && (stride === 1 || (phone && stride === loading.phoneStride))
-          ? tierTwo(sequence, stride, phone)
-          : [];
+      // Level 2 on a computer whose line is fast enough (WEBSITE 30, `sharpen`)
+      const tier2 = sharp && shape === 'landscape' ? frameList(sharpWalk) : [];
       const byUrl = new Map<string, { tier: 1 | 2; at: number }>();
       for (const at of tier1) byUrl.set(frameUrl(sequence, at), { tier: 1, at });
-      for (const at of tier2) byUrl.set(frameUrl(sequence, at), { tier: 2, at });
+      for (const at of tier2) byUrl.set(frameUrl(sharpWalk, at), { tier: 2, at });
       next = {
         sequence,
         stride,
@@ -842,6 +1097,7 @@ export function startWalk(
         held1: new Set(),
         held2: new Set(),
         askedTwo: false,
+        dull: new Set(),
         byUrl,
         images: new Map(),
         pending: new Set(),
@@ -869,7 +1125,11 @@ export function startWalk(
   function begin() {
     if (begun || !started || signal.aborted) return;
     begun = true;
-    idle(() => fetchAll(reel));
+    idle(() => {
+      // Level 1's file first (it says it is coming, so the list below leaves its frames to it)
+      startPack();
+      fetchAll(reel);
+    });
   }
   function fetchNow() {
     eager = true;
@@ -877,19 +1137,8 @@ export function startWalk(
     if (!saveData && decoder.fetches) {
       filling = true;
       for (const one of reels.values()) one.all = listOf(one);
-      // The intro's thin set as one file, at once: the intro is up, nothing else is waiting
-      const { sequence } = reel;
-      if (sequence === journey.landscape && introPack.every === loading.introEvery) {
-        // The pack in the walk's format (AVIF where it decodes, WEBSITE 29)
-        const avif = frameFormat.avif && Boolean(sequence.avif);
-        void decoder.pack(
-          `${avif ? introPack.avifPath : introPack.path}?v=${sequence.rev}`,
-          introPack.frames.map((i, n) => ({
-            url: frameUrl(sequence, i),
-            size: (avif ? introPack.avifSizes : introPack.sizes)[n],
-          })),
-        );
-      }
+      // Level 1's file at once: the intro is up, nothing else is waiting (WEBSITE 30)
+      startPack();
     }
     begin();
   }
@@ -898,13 +1147,13 @@ export function startWalk(
   function loadThumbs() {
     if (!started || moving || signal.aborted || thumbing.size) return;
     const { sequence } = reel;
-    if (sequence !== journey.landscape) return;
-    const next = introPack.frames.find(
+    if (sequence !== journey.landscape || off) return;
+    const next = thumbList(reel).find(
       (i) => !thumbs.has(i) && reel.held1.has(i) && !reel.broken.has(i),
     );
     if (next === undefined) return;
     thumbing.add(next);
-    decoder.decode(frameUrl(sequence, next), 480).then(
+    decoder.decode(frameUrl(sequence, next), loading.thumbWidth).then(
       (frame) => {
         thumbing.delete(next);
         if (signal.aborted) return frame.close?.();
@@ -972,9 +1221,8 @@ export function startWalk(
       },
       () => {
         // A phone's own set that does not load: the drawing takes over (WEBSITE 28)
-        if (signal.aborted || reel.sequence !== journey.portrait || !fallback) return;
-        decoder.stop();
-        fallback();
+        if (signal.aborted || reel.sequence !== journey.portrait) return;
+        toDrawing();
       },
     );
   }
@@ -989,6 +1237,9 @@ export function startWalk(
         started = true;
         centre = frameOf(reel);
         mark(canvas, 'stride', String(reel.stride));
+        // Level 1's file before the first frames are decoded (WEBSITE 30): they wait on it, so no
+        // frame of it is fetched twice
+        startPack();
         markReady(reel);
         pump(reel);
         // The rest of the set once the visitor is under way (or a while on), when it is quiet, so
@@ -1052,19 +1303,21 @@ export function startWalk(
 
   return {
     seek(progress, rest = false) {
+      if (off) return;
       goTo(progress);
       resting = rest;
       draw();
       follow();
     },
     has(progress) {
-      if (!shown.images.size) return true;
+      if (off || !shown.images.size) return true;
       const ok = (i: number | undefined) =>
         i === undefined || shown.images.has(i) || shown.broken.has(i);
       const [lo, hi] = bracket(shown.all, progress * Math.max(1, shown.sequence.count - 1));
       return ok(lo) && ok(hi);
     },
     glance(progress) {
+      if (off) return;
       goTo(progress);
       resting = false;
       follow();
@@ -1094,6 +1347,11 @@ export function startWalk(
       mark(root, 'scene', sceneAt(progress));
     },
     quality(next) {
+      // Past half resolution, still too slow: the drawing (WEBSITE 30)
+      if (next !== undefined && next >= 4) {
+        if (toDrawing()) level = 4;
+        return level;
+      }
       if (next !== undefined && next !== level) {
         level = next;
         canvas.dataset.quality = String(level);
@@ -1108,21 +1366,21 @@ export function startWalk(
     step: () => spacingOf(shown.all) / Math.max(1, shown.sequence.count - 1),
     reach(from, to) {
       // Nothing decoded yet: the first frame (the canvas' CSS background) stands
-      if (!shown.images.size) return to;
+      if (off || !shown.images.size) return to;
       const count = Math.max(1, shown.sequence.count - 1);
       const ok = (i: number | undefined) =>
         i === undefined || shown.images.has(i) || shown.broken.has(i);
       const [lo, hi] = bracket(shown.all, to * count);
       if (ok(lo) && ok(hi)) return to;
-      // An in-between not decoded yet, the two frames round it decoded: there, blended over it
-      // (WEBSITE 29), not held back to jump when it comes
+      // A frame of level 2 not decoded yet, the two of level 1 round it decoded: there, blended over
+      // it (WEBSITE 29, 30), not held back to jump when it comes
       let below = -Infinity;
       let above = Infinity;
       for (const i of shown.images.keys()) {
         if (i <= to * count && i > below) below = i;
         if (i >= to * count && i < above) above = i;
       }
-      if (above - below <= 1.01) {
+      if (above - below <= 2.01) {
         // Asked for now only when still: while the page moves, the lanes take it in turn (pump), so
         // it never holds up a frame of the set the walk needs next
         for (const i of moving ? [] : [lo, hi]) {
@@ -1153,9 +1411,11 @@ export function startWalk(
       }
     },
     held: () => {
+      // The drawing took over: nothing to wait for
+      if (off) return { held: 1, total: 1, ready: true };
       const set = introSet(reel);
       return {
-        held: set.filter((i) => heldIn(reel, i)).length,
+        held: set.filter((i) => reel.held1.has(i)).length,
         total: set.length,
         // The frames nearest the start decoded (WEBSITE 29: not the whole window, which now has
         // tier 2 in it and decodes gently behind the intro)

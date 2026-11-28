@@ -7,7 +7,19 @@ import { ARABIC_ENABLED } from '../../src/config/site';
  * first visit, with nothing noted and nothing cached. The intro's frames come as one file
  * (src/config/walk-pack.ts): held back a little, so the intro stays long enough to look at.
  */
-test.use({ storageState: { cookies: [], origins: [] } });
+// Nothing noted, nothing cached; the walk full, as in the other tests (a headless browser draws in
+// software, which would be the drawing: WEBSITE 30)
+test.use({
+  storageState: {
+    cookies: [],
+    origins: [
+      {
+        origin: 'http://localhost:3210',
+        localStorage: [{ name: 'walk-quality', value: 'full' }],
+      },
+    ],
+  },
+});
 
 const gate = (page: import('@playwright/test').Page) => page.locator('[data-walk-wait]');
 const state = (page: import('@playwright/test').Page) =>

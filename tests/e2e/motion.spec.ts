@@ -6,9 +6,10 @@ import {
   journey,
   loading,
   pairWindow,
+  sharpWalk,
   type Sequence,
 } from '../../src/config/journey.config';
-import { frameList, nearest, tierTwo, wanted } from '../../src/motion/walk-frames';
+import { frameList, nearest } from '../../src/motion/walk-frames';
 import { ROLE_SHAPES } from '../../src/motion/tactics-data';
 import { ARABIC_ENABLED } from '../../src/config/site';
 import { hasFrames } from '../../src/lib/journey-files';
@@ -194,9 +195,9 @@ test('reduced motion: the finished frame, no pinning, no animation', async ({ pa
   expect(await hidden(page)).toEqual([]);
   await expect(page.locator('[data-walk]')).toBeHidden();
   await expect(page.locator('html')).not.toHaveAttribute('data-journey');
-  // A still picture behind each part: a photograph, and on a phone a drawing (WEBSITE 27)
+  // A still drawing behind each part, on a phone and a computer alike: no photograph (WEBSITE 30)
   for (const still of await page.locator('.walk-still').all()) {
-    await expect(still).toHaveCSS('background-image', isMobile ? /svg/ : /journey/);
+    await expect(still).toHaveCSS('background-image', /svg/);
   }
   await expect(page.locator('[data-play-pause]')).toBeHidden();
   // No smooth scrolling: the wheel scrolls as the system does
@@ -266,7 +267,8 @@ test('the walk: from the first frame to the last, and every scroll moves it', as
   // The frames round the start in, so the one asked for is the one shown
   await ready(page);
   const stride = await strideOf(page);
-  expect(stride).toBe(isMobile && sequence.count >= 150 ? 2 : 1);
+  // Level 1: every second frame (WEBSITE 30)
+  expect(stride).toBe(2);
 
   const to = (part: number) =>
     page.evaluate((p) => {
@@ -312,7 +314,8 @@ test('the walk: at rest one frame alone, never two blended', async ({ page, isMo
   // The frames round the start in, so the neighbours are the next ones at this stride
   await ready(page);
   const s = await strideOf(page);
-  // Fetched and decoded in a worker: the page itself fetched no frame after the first paint
+  // Fetched and decoded in a worker: the page itself fetched no frame after the first paint, only
+  // level 1's file (WEBSITE 30), handed to the worker as it comes
   expect(page.workers().length).toBeGreaterThan(0);
   expect(
     await page.evaluate(
@@ -322,6 +325,7 @@ test('the walk: at rest one frame alone, never two blended', async ({ page, isMo
           .filter(
             (r) =>
               r.name.includes('/journey/') &&
+              !r.name.includes('/journey/pack/') &&
               (r as PerformanceResourceTiming).initiatorType === 'fetch',
           ).length,
     ),
@@ -414,10 +418,10 @@ test('the walk: a recorded scroll at 60 frames a second shows no step', async ({
     await page.mouse.move(600, 400);
     await page.mouse.move(610, 410);
   }
-  // Every frame held, both tiers: the walk as it plays once its frames are in (WEBSITE 29: tier 2
-  // now comes near the walk first; a first visit's scroll is measured on its own, review/website-29)
+  // Every frame held, both levels: the walk as it plays once its frames are in (a first visit's
+  // scroll is measured on its own, review/website-30)
   const walk = page.locator('[data-walk]');
-  const all = frameList(sequence).length + tierTwo(sequence, 1, false).length;
+  const all = frameList(sequence, 2).length + (isMobile ? 0 : frameList(sharpWalk).length);
   await expect
     .poll(() => walk.evaluate((el) => Number((el as HTMLElement).dataset.stored || 0)), {
       timeout: 60_000,
@@ -530,10 +534,16 @@ test('the walk: a recorded scroll at 60 frames a second shows no step', async ({
     const [from, to, alpha] = mix.split(' ').map(Number);
     if (from === to) continue;
     const along = (at - from) / (to - from);
-    // Two whole frames apart (an in-between not in yet) never cut: at least `softGap` (WEBSITE 29)
+    // Never a cut: neighbours at least `softGap` (WEBSITE 29), level 1's frames, two apart or more,
+    // all the way (`lightFade`, WEBSITE 30)
     const span = to - from;
     const own = pairWindow(sequence, from, to);
-    const w = span > 0.99 && span < 2.01 ? Math.max(own, loading.softGap) : own;
+    const w =
+      span > 1.5
+        ? Math.max(own, loading.lightFade)
+        : span > 0.99 && span < 1.01
+          ? Math.max(own, loading.softGap)
+          : own;
     const moving =
       w <= 0 ? Number(along >= 0.5) : Math.min(1, Math.max(0, (along - (0.5 - w)) / (2 * w)));
     // At rest the nearest alone: on the midpoint itself (as read, to 3 decimals) either one
@@ -655,12 +665,9 @@ test('the walk: open gaps, with no titles on them', async ({ page }) => {
   }
 });
 
-test('the walk: saving data loads every second frame', async ({ page, isMobile }) => {
-  test.skip(
-    test.info().project.name === 'mobile',
-    'a phone draws its walk (WEBSITE 27): tests/e2e/phone-walk.spec.ts',
-  );
-  const sequence = sequenceFor(isMobile);
+test('the walk: saving data is the drawing, with no photo at all (WEBSITE 30)', async ({
+  page,
+}) => {
   await page.addInitScript(() =>
     Object.defineProperty(navigator, 'connection', { value: { saveData: true } }),
   );
@@ -669,82 +676,67 @@ test('the walk: saving data loads every second frame', async ({ page, isMobile }
     if (request.url().includes('/journey/')) frames.add(request.url());
   });
   await page.goto('/', { waitUntil: 'networkidle' });
-  await ready(page);
-  expect(await strideOf(page)).toBe(2);
-  // Only every second frame is asked for (and the last), and only those the walk comes to: nothing
-  // is fetched ahead in the background
-  await page.waitForTimeout(2000);
-  const asked = [...frames].map((url) => Number(url.match(/f(\d+)\./)![1]));
-  expect(asked.length).toBeGreaterThan(5);
-  expect(asked.every((i) => i % 2 === 0 || i === sequence.count - 1)).toBe(true);
-  expect(asked.length).toBeLessThanOrEqual(wanted(frameList(sequence, 2), 0).length);
+  await expect(page.locator('html')).toHaveAttribute('data-walk-level', '0');
+  await page.mouse.wheel(0, 600);
+  await expect(page.locator('[data-walk]')).toHaveAttribute('data-vector', '');
+  await page.waitForTimeout(1500);
+  expect([...frames]).toEqual([]);
 });
 
-test('the walk: frames wait for the first paint, then those near, the whole set, then tier 2, each once', async ({
+test("the walk: level 1's file first, then level 2's frames each once, nearest first", async ({
   page,
-  isMobile,
 }) => {
   test.skip(
     test.info().project.name === 'mobile',
     'a phone draws its walk (WEBSITE 27): tests/e2e/phone-walk.spec.ts',
   );
-  const sequence = sequenceFor(isMobile);
-  const asked: { frame: number; at: number }[] = [];
-  const mids: { frame: number; at: number }[] = [];
+  const packs: { url: string; at: number }[] = [];
+  const singles: { url: string; at: number }[] = [];
+  const sharp: { frame: number; at: number }[] = [];
+  let packDone = 0;
   page.on('request', (request) => {
-    const match = request.url().match(/\/journey\/seq\/f(\d+)\./);
-    if (match) asked.push({ frame: Number(match[1]), at: Date.now() });
-    const mid = request.url().match(/\/journey\/mid\/f(\d+)-1\./);
-    if (mid) mids.push({ frame: Number(mid[1]) + 0.5, at: Date.now() });
+    const url = request.url();
+    if (url.includes('/journey/pack/')) packs.push({ url, at: Date.now() });
+    const full = url.match(/\/journey\/full\/f(\d+)\./);
+    if (full) sharp.push({ frame: Number(full[1]), at: Date.now() });
+    else if (url.includes('/journey/light/')) singles.push({ url, at: Date.now() });
+  });
+  page.on('requestfinished', (request) => {
+    if (request.url().includes('/journey/pack/')) packDone = Date.now();
   });
   await page.goto('/', { waitUntil: 'networkidle' });
   await ready(page);
-  const stride = await strideOf(page);
-  expect(stride).toBe(isMobile ? 2 : 1);
-  // The first paint came before any frame but the first (the canvas' CSS background)
+  expect(await strideOf(page)).toBe(2);
+  // The first paint came before level 1's file
   const painted = await page.evaluate(
     () =>
       performance.timeOrigin + performance.getEntriesByName('first-contentful-paint')[0].startTime,
   );
-  const later = () => asked.filter(({ frame }) => frame !== 0);
-  expect(later().length).toBeGreaterThan(0);
-  expect(Math.min(...later().map(({ at }) => at))).toBeGreaterThan(painted);
-  // The frames round the top come first
-  expect(
-    later()
-      .slice(0, 8)
-      .every(({ frame }) => frame <= 24 * stride),
-  ).toBe(true);
-  // Then every frame of the set at its stride, each fetched once, kept by the worker
-  const all = frameList(sequence, stride);
-  const tier1 = () => later().filter(({ frame }) => all.includes(frame));
-  await expect
-    .poll(() => new Set(tier1().map(({ frame }) => frame)).size, { timeout: 60_000 })
-    .toBe(wholeSet(sequence, stride));
-  expect(tier1().length).toBe(wholeSet(sequence, stride));
-  // Then tier 2 (WEBSITE 23), on this good connection, each once: on a phone the frames its thinned
-  // set skips, on a computer the in-between frames; before the set is whole only those near the
-  // walk (WEBSITE 29, loading.nearAhead), the rest after it
-  const tier2 = () => (isMobile ? later().filter(({ frame }) => !all.includes(frame)) : mids);
-  const expected = tierTwo(sequence, stride, isMobile).length;
-  await expect.poll(() => tier2().length, { timeout: 60_000 }).toBe(expected);
-  expect(new Set(tier2().map(({ frame }) => frame)).size).toBe(expected);
-  const setDone = Math.max(...tier1().map(({ at }) => at));
-  const early = tier2().filter(({ at }) => at < setDone);
-  expect(early.every(({ frame }) => frame <= loading.nearAhead + 1)).toBe(true);
+  await expect.poll(() => packs.length, { timeout: 20_000 }).toBe(1);
+  expect(packs[0].url).toMatch(/\/journey\/pack\/light-avif\.bin/);
+  expect(packs[0].at).toBeGreaterThan(painted);
+  // Level 1 as one file: no frame of it on its own but the first (the canvas' CSS background)
+  expect(singles.filter(({ url }) => !/f000\./.test(url))).toEqual([]);
+  // This line is fast: level 2's frames follow, each once, only after level 1's file, nearest the
+  // top first
   const walk = page.locator('[data-walk]');
-  await expect(walk).toHaveAttribute('data-stored', String(all.length + expected), {
-    timeout: 20_000,
-  });
-  await expect(walk).toHaveAttribute('data-dense', String(expected));
-  // Only a window is decoded, about 150 MB of pictures at most: further down, the window moves
-  // with it and the frames it left are let go
+  const count = frameList(sharpWalk).length;
+  await expect.poll(() => sharp.length, { timeout: 60_000 }).toBe(count);
+  expect(new Set(sharp.map(({ frame }) => frame)).size).toBe(count);
+  expect(Math.min(...sharp.map(({ at }) => at))).toBeGreaterThanOrEqual(packDone - 50);
+  expect(sharp.slice(0, 20).every(({ frame }) => frame <= 30)).toBe(true);
+  const light = frameList(journey.landscape, 2).length;
+  await expect(walk).toHaveAttribute('data-stored', String(light + count), { timeout: 20_000 });
+  await expect(walk).toHaveAttribute('data-dense', String(count));
+  await expect(walk).toHaveAttribute('data-level', '2');
+  // Only a window is decoded, under 100 MB of pictures: further down, the window moves with it and
+  // the frames it left are let go
   await page.evaluate(() =>
     scrollTo({ top: document.documentElement.scrollHeight / 2, behavior: 'instant' }),
   );
   await ready(page);
   const kept = Number(await walk.getAttribute('data-loaded'));
-  expect(kept * ((960 * 540 * 4) / 1e6)).toBeLessThanOrEqual(150);
+  expect(kept * ((960 * 540 * 4) / 1e6)).toBeLessThanOrEqual(loading.decodedBytes / 1e6);
 });
 
 /** Serves the page as it is built with a portrait set, whether or not there is one yet. */
@@ -757,17 +749,25 @@ async function withPortrait(page: Page, files: 'there' | 'failing') {
     );
     await route.fulfill({ response, body });
   });
-  // The portrait set is real (WEBSITE 28); a test can make it fail
+  // The portrait set is real (WEBSITE 28); a test can make it fail, its file too (WEBSITE 30)
   if (files === 'failing') {
     await page.route(`**${journey.portrait.path}*`, (route) => route.fulfill({ status: 404 }));
+    await page.route('**/journey/pack/light-portrait*', (route) => route.fulfill({ status: 404 }));
   }
   const asked: string[] = [];
   page.on('request', (request) => {
     if (request.url().includes('/journey/')) asked.push(new URL(request.url()).pathname);
   });
-  return (shape: 'landscape' | 'portrait') =>
+  // The frames of a set asked for: one by one, or in its level 1 file (all of them but the first)
+  return (shape: 'landscape' | 'portrait') => {
+    const pack = shape === 'portrait' ? /pack\/light-portrait-/ : /pack\/light-(avif|webp)/;
+    const inPack = asked.filter((path) => pack.test(path)).length;
     // The first frame is also the CSS background of the page as it was built
-    asked.filter((path) => path.startsWith(journey[shape].path) && !path.includes('f000')).length;
+    const single = asked.filter(
+      (path) => path.startsWith(journey[shape].path) && !path.includes('f000'),
+    ).length;
+    return single + inPack * wholeSet(journey[shape], 2);
+  };
 }
 
 test('the walk: a phone held upright plays its portrait set; turned wide, the landscape one', async ({
@@ -780,10 +780,10 @@ test('the walk: a phone held upright plays its portrait set; turned wide, the la
   await page.goto('/', { waitUntil: 'networkidle' });
   const walk = page.locator('[data-walk]');
   await expect(walk).toHaveAttribute('data-shape', 'portrait');
-  // The whole portrait set (every frame: made for the phone, WEBSITE 28), once, in the background
+  // The whole portrait set (every second frame, as one file: WEBSITE 30), once, in the background
   await expect
     .poll(() => asked('portrait'), { timeout: 30_000 })
-    .toBe(wholeSet(journey.portrait, 1));
+    .toBe(wholeSet(journey.portrait, 2));
   expect(asked('landscape')).toBe(0);
 
   // A keyboard: shorter, not wider
@@ -792,12 +792,12 @@ test('the walk: a phone held upright plays its portrait set; turned wide, the la
   await expect(walk).toHaveAttribute('data-shape', 'portrait');
   expect(asked('landscape')).toBe(0);
 
-  // Turned wider than a phone: the landscape set, every frame
+  // Turned wider than a phone: the landscape set, every second frame, one by one
   await page.setViewportSize({ width: 844, height: 390 });
   await expect(walk).toHaveAttribute('data-shape', 'landscape');
   await expect
     .poll(() => asked('landscape'), { timeout: 40_000 })
-    .toBe(wholeSet(journey.landscape, 1));
+    .toBe(wholeSet(journey.landscape, 2));
 });
 
 test('the walk: a tall tablet keeps the landscape walk (WEBSITE 28: portrait is for phones)', async ({
@@ -819,7 +819,7 @@ test('the walk: wide screens load only the landscape set', async ({ page }) => {
   await expect(page.locator('[data-walk]')).toHaveAttribute('data-shape', 'landscape');
   await expect
     .poll(() => asked('landscape'), { timeout: 20_000 })
-    .toBe(wholeSet(journey.landscape, 1));
+    .toBe(wholeSet(journey.landscape, 2));
   expect(asked('portrait')).toBe(0);
 });
 
