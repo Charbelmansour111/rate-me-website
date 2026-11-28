@@ -1238,8 +1238,9 @@ export function startWalk(
         centre = frameOf(reel);
         mark(canvas, 'stride', String(reel.stride));
         // Level 1's file before the first frames are decoded (WEBSITE 30): they wait on it, so no
-        // frame of it is fetched twice
-        startPack();
+        // frame of it is fetched twice. A phone's waits for the visitor (or a while on), as its
+        // frames always did: its processor has the page's own work to do first (Lighthouse)
+        if (reel.sequence !== journey.portrait) startPack();
         markReady(reel);
         pump(reel);
         // The rest of the set once the visitor is under way (or a while on), when it is quiet, so
