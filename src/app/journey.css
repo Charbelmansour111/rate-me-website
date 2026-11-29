@@ -1,35 +1,24 @@
-/* --- The walk (src/components/journey-walk.tsx) --- */
-/* Shown where it can be scrubbed; its CSS background is the first frame. */
+/* --- The walk (src/components/journey-walk.tsx), a drawing (WEBSITE 31, src/motion/drawn-walk.ts) ---
+   Fixed behind the page. Its CSS background is a still of the same drawing (src/app/walk-stills.css,
+   no image fetched): the locker room until the motion code draws over it, and the pitch under
+   reduced motion, to save data or on 2G (<html data-walk-still>), without JavaScript, or should
+   the code not load. */
 .walk {
-  display: none;
   position: fixed;
   z-index: 0;
   inset: 0;
+  display: block;
   width: 100vw;
   height: 100vh;
   height: 100lvh;
-  background: var(--wide) center / cover no-repeat;
-  /* The canvas is the frames' own size (src/motion/walk.ts): scaled up here, as its background is */
-  object-fit: cover;
-  image-rendering: auto;
+  background: var(--walk-end) center / cover no-repeat var(--walk-end-ground);
   pointer-events: none;
   /* Its own layer: the page scrolls over it without repainting it */
   will-change: transform;
 }
-/* Otherwise: one still picture behind each part of the page. */
-.walk-still {
-  position: sticky;
-  z-index: 0;
-  top: 0;
-  height: 100vh;
-  margin-bottom: -100vh;
-  background: var(--wide) center / cover no-repeat;
-  pointer-events: none;
-}
-@media (orientation: portrait) {
-  .walk,
-  .walk-still {
-    background-image: var(--tall);
+@media (prefers-reduced-motion: no-preference) {
+  [data-js]:not([data-walk-still]):not([data-journey='off']) .walk {
+    background: var(--walk-start) center / cover no-repeat var(--walk-start-ground);
   }
 }
 .walk-group {
@@ -45,90 +34,9 @@
 .walk-gap {
   height: 70vh;
 }
-/* Bright stands would glare around the dark panels. */
-:root[data-theme='dark'] .walk,
-:root[data-theme='dark'] .walk-still {
-  opacity: 0.6;
-}
 @media (max-width: 40rem) {
   .walk-gap {
     height: 60vh;
-  }
-}
-@media (prefers-reduced-motion: no-preference) {
-  [data-js]:not([data-journey='off']) .walk {
-    display: block;
-  }
-  [data-js]:not([data-journey='off']) .walk-still {
-    display: none;
-  }
-}
-/* The still drawing of the walk, landscape (WEBSITE 30), on its paper: one definition for level 0
-   and reduced motion. */
-:root {
-  --walk-drawing: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 960 540' preserveAspectRatio='xMidYMid slice'%3E%3Cg fill='none' stroke='rgba%2811%2C11%2C12%2C0.18%29' stroke-width='2'%3E%3Cpath d='M20 20H940V520H20Z M480 20V520 M20 130H160V410H20 M20 200H70V340H20 M940 130H800V410H940 M940 200H890V340H940'/%3E%3Ccircle cx='480' cy='270' r='70'/%3E%3C/g%3E%3Cpath d='M330 360Q420 250 560 300M546 290L560 300L548 310' fill='none' stroke='%23ff5a00' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cg fill='%230b0b0c'%3E%3Ccircle cx='330' cy='360' r='14'/%3E%3Ccircle cx='560' cy='300' r='14'/%3E%3Ccircle cx='640' cy='190' r='14'/%3E%3C/g%3E%3C/svg%3E");
-  --walk-paper: #fffcf7;
-}
-:root[data-theme='dark'] {
-  --walk-drawing: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 960 540' preserveAspectRatio='xMidYMid slice'%3E%3Cg fill='none' stroke='rgba%28255%2C255%2C255%2C0.16%29' stroke-width='2'%3E%3Cpath d='M20 20H940V520H20Z M480 20V520 M20 130H160V410H20 M20 200H70V340H20 M940 130H800V410H940 M940 200H890V340H940'/%3E%3Ccircle cx='480' cy='270' r='70'/%3E%3C/g%3E%3Cpath d='M330 360Q420 250 560 300M546 290L560 300L548 310' fill='none' stroke='%23ff5a00' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cg fill='%23ffffff'%3E%3Ccircle cx='330' cy='360' r='14'/%3E%3Ccircle cx='560' cy='300' r='14'/%3E%3Ccircle cx='640' cy='190' r='14'/%3E%3C/g%3E%3C/svg%3E");
-  --walk-paper: #0b0b0c;
-}
-/* Level 0 (WEBSITE 30: to save data, a slow line, a software renderer) and reduced motion on a
-   computer: no photo at all, not even the first frame. The drawing (src/motion/pitch-walk.ts,
-   data-vector) runs on the canvas at level 0; without the motion code a still drawing: the pitch,
-   a pass, three players. */
-.walk[data-vector] {
-  background: #fffcf7;
-  filter: none;
-}
-:root[data-theme='dark'] .walk[data-vector] {
-  background: #0b0b0c;
-  opacity: 1;
-}
-:root[data-walk-level='0'] .walk {
-  background: #fffcf7;
-}
-:root[data-theme='dark'][data-walk-level='0'] .walk {
-  background: #0b0b0c;
-}
-:root[data-walk-level='0'] .walk-still {
-  background: var(--walk-drawing) center / cover no-repeat var(--walk-paper);
-}
-:root[data-theme='dark'][data-walk-level='0'] .walk-still {
-  background: var(--walk-drawing) center / cover no-repeat var(--walk-paper);
-  opacity: 1;
-}
-@media (prefers-reduced-motion: reduce) {
-  .walk-still {
-    background: var(--walk-drawing) center / cover no-repeat var(--walk-paper);
-  }
-  :root[data-theme='dark'] .walk-still {
-    background: var(--walk-drawing) center / cover no-repeat var(--walk-paper);
-    opacity: 1;
-  }
-}
-/* A phone (WEBSITE 28): its own portrait walk (540 x 960, made for a tall screen), full screen and
-   sharp, a little brighter and crisper (a filter on the canvas alone), no blur, no wash; no
-   landscape frame, not even the first (the preload asks only from 48rem,
-   src/components/journey-walk.tsx). The drawing (src/motion/pitch-walk.ts, data-vector) stands in
-   to save data, on a software renderer or when the set fails; without the motion code (reduced
-   motion, no JavaScript) a still drawing: the pitch, a pass, three players. */
-@media (max-width: 47.99rem) {
-  .walk {
-    background: #0b0b0c;
-    filter: brightness(1.1) contrast(1.05);
-  }
-  .walk-still {
-    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 480 960' preserveAspectRatio='xMidYMid slice'%3E%3Cg fill='none' stroke='rgba%2811%2C11%2C12%2C0.18%29' stroke-width='2'%3E%3Cpath d='M20 20H460V940H20Z M20 480H460 M120 20V160H360V20 M180 20V70H300V20 M120 940V800H360V940 M180 940V890H300V940'/%3E%3Ccircle cx='240' cy='480' r='70'/%3E%3C/g%3E%3Cpath d='M150 600Q200 520 300 540M290 528L300 540L286 548' fill='none' stroke='%23ff5a00' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cg fill='%230b0b0c'%3E%3Ccircle cx='150' cy='600' r='14'/%3E%3Ccircle cx='300' cy='540' r='14'/%3E%3Ccircle cx='330' cy='400' r='14'/%3E%3C/g%3E%3C/svg%3E")
-      center / cover no-repeat #fffcf7;
-  }
-  :root[data-theme='dark'] .walk {
-    opacity: 1;
-  }
-  :root[data-theme='dark'] .walk-still {
-    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 480 960' preserveAspectRatio='xMidYMid slice'%3E%3Cg fill='none' stroke='rgba%28255%2C255%2C255%2C0.16%29' stroke-width='2'%3E%3Cpath d='M20 20H460V940H20Z M20 480H460 M120 20V160H360V20 M180 20V70H300V20 M120 940V800H360V940 M180 940V890H300V940'/%3E%3Ccircle cx='240' cy='480' r='70'/%3E%3C/g%3E%3Cpath d='M150 600Q200 520 300 540M290 528L300 540L286 548' fill='none' stroke='%23ff5a00' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cg fill='%23ffffff'%3E%3Ccircle cx='150' cy='600' r='14'/%3E%3Ccircle cx='300' cy='540' r='14'/%3E%3Ccircle cx='330' cy='400' r='14'/%3E%3C/g%3E%3C/svg%3E")
-      center / cover no-repeat #0b0b0c;
-    opacity: 1;
   }
 }
 
@@ -141,8 +49,7 @@
   background: var(--page);
 }
 /* The cookie choice (src/components/cookie-banner.tsx): a small bar at the bottom, centred, its
-   text and two equal buttons on one line where there is room. Fixed: it moves nothing. Under the
-   intro (z-index 60), and it only comes once the intro has gone. */
+   text and two equal buttons on one line where there is room. Fixed: it moves nothing. */
 .cookie-banner {
   position: fixed;
   z-index: 40;

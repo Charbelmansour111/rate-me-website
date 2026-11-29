@@ -9,35 +9,21 @@ const KEY = 'analytics-consent';
 /** Sent by the footer's "Cookie settings" to show the choice again. */
 export const OPEN_COOKIES = 'rateme:cookies';
 
-/** After the first paint, when the page is quiet, and never over the first visit's intro. */
+/** After the first paint, when the page is quiet. */
 function whenClear(show: () => void) {
-  let observer: MutationObserver | undefined;
-  const root = document.documentElement;
-  const check = () => {
-    if (root.dataset.walkGate === 'open') return false;
-    observer?.disconnect();
-    show();
-    return true;
-  };
-  const start = () => {
-    if (check()) return;
-    observer = new MutationObserver(check);
-    observer.observe(root, { attributes: true, attributeFilter: ['data-walk-gate'] });
-  };
   const hasIdle = typeof requestIdleCallback === 'function';
   const idle = hasIdle
-    ? requestIdleCallback(start, { timeout: 2500 })
-    : window.setTimeout(start, 800);
+    ? requestIdleCallback(show, { timeout: 2500 })
+    : window.setTimeout(show, 800);
   return () => {
     if (hasIdle) cancelIdleCallback(idle as number);
     else clearTimeout(idle);
-    observer?.disconnect();
   };
 }
 
 /**
  * The cookie choice (WEBSITE 25): a small bar at the bottom, on a first visit, once the page has
- * painted and any intro has gone. The site keeps only what it needs in the browser (the theme
+ * painted. The site keeps only what it needs in the browser (the theme
  * chosen, the walk's pictures so it loads fast, this choice); the one optional thing is visitor
  * statistics (cookie-free, src/config/site.ts: analytics), which run only after Accept, and only
  * where they are switched on. "Essential only" and "Accept" are the same size and weight; the

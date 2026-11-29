@@ -18,7 +18,6 @@ import { PreRegisterForm } from './pre-register-form';
 import { RunningLine } from './running-line';
 import { spotlightStops } from './react-bits/spotlight-card';
 import { WalkCanvas, WalkDim, WalkGap, WalkGroup } from './journey-walk';
-import { WalkIntro } from './walk-intro';
 import { WhyCards } from './why-cards';
 import { Showcase } from './showcase';
 import { SiteFooter } from './site-footer';
@@ -55,8 +54,6 @@ export function HomePage({ locale }: { locale: Locale }) {
 
   return (
     <>
-      {/* A first visit's intro while the walk loads (src/motion/walk-gate.ts) */}
-      <WalkIntro t={t.hero.gate} />
       <SiteHeader locale={locale} path="/" />
       <main id="main" className="relative overflow-x-clip">
         <WalkCanvas />

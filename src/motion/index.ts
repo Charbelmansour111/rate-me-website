@@ -1,8 +1,5 @@
 import { startHero } from './hero';
 import { startTactics } from './tactics';
-import { startPitchWalk } from './pitch-walk';
-import { chooseFormat, chooseLevel, startWalk, type Walk } from './walk';
-import { gateWalk } from './walk-gate';
 
 /** What says someone is using the page: until then nothing needs GSAP or smooth scrolling. */
 const FIRST_USE = ['scroll', 'wheel', 'pointermove', 'pointerdown', 'touchstart', 'keydown'];
@@ -30,41 +27,20 @@ function whenStill(start: () => void, signal: AbortSignal) {
 
 export function startMotion(signal: AbortSignal) {
   const canvas = document.querySelector<HTMLCanvasElement>('[data-walk]');
-  // The walk's level (WEBSITE 30, src/motion/walk.ts chooseLevel): the drawing (0, src/motion/
-  // pitch-walk.ts) to save data, on a slow line or a software renderer, on a phone and a computer
-  // alike; it also takes over should the line prove too slow, or the set fail. Else level 1 (and
-  // level 2 behind it on a computer on a fast line)
-  const phone = matchMedia('(max-width: 47.99rem)').matches;
-  const drawn = canvas !== null && chooseLevel() === 0;
-  if (drawn) {
-    document.documentElement.dataset.walkLevel = '0';
-    startPitchWalk(canvas, signal);
+  // The walk, drawn (WEBSITE 31, src/motion/drawn-walk.ts): its own chunk, after the first paint,
+  // which shows the locker room as a still (src/app/walk-stills.css). Not to save data, nor on 2G:
+  // the still of the pitch stays (decided before the first paint, src/components/journey-walk.tsx)
+  const root = document.documentElement;
+  if (canvas && root.dataset.walkStill === undefined) {
+    import('./drawn-walk').then(
+      ({ startDrawnWalk }) => {
+        if (!signal.aborted) startDrawnWalk(canvas, signal);
+      },
+      // Offline: the still stays
+      () => {},
+    );
   }
-  // On a computer the walk's file format first (AVIF where it decodes, WEBSITE 29): a few
-  // milliseconds. A phone's set is WebP alone (WEBSITE 30: as light as its AVIF, and quicker to
-  // decode): it starts at once and never wakes an AVIF decoder
-  const walkReady: Promise<Walk | undefined> =
-    !canvas || drawn
-      ? Promise.resolve(undefined)
-      : phone
-        ? Promise.resolve(startWalk(canvas, signal, () => startPitchWalk(canvas, signal)))
-        : chooseFormat().then(() =>
-            signal.aborted
-              ? undefined
-              : startWalk(canvas, signal, () => startPitchWalk(canvas, signal)),
-          );
-  // A first visit's intro while the frames come (src/motion/walk-gate.ts); no walk, no intro
-  void walkReady.then((walk) => {
-    if (signal.aborted) return;
-    if (walk) gateWalk(walk, signal);
-    else {
-      // The drawing, or no walk: nothing to wait for
-      if (document.documentElement.dataset.walkGate === 'open') {
-        (window as Window & { __introRelease?: () => void }).__introRelease?.();
-      }
-      document.documentElement.dataset.walkGate = 'none';
-    }
-  });
+  forgetFrames();
   const hero = document.querySelector<HTMLElement>('[data-hero-drill]');
   if (hero) startHero(hero, signal);
   const tactics = document.querySelector<HTMLElement>('[data-tactics]');
@@ -75,10 +51,10 @@ export function startMotion(signal: AbortSignal) {
   signal.addEventListener('abort', () => used.abort());
   const load = () => {
     used.abort();
-    Promise.all([import('./rich'), walkReady]).then(
-      ([{ startScroll, startRich }, walk]) => {
+    import('./rich').then(
+      ({ startScroll, startRich }) => {
         if (signal.aborted) return;
-        startScroll(signal, walk);
+        startScroll(signal);
         whenStill(() => startRich(signal), signal);
       },
       // Offline: the page works without it, with the still pictures behind it.
@@ -90,4 +66,12 @@ export function startMotion(signal: AbortSignal) {
   for (const type of FIRST_USE) {
     addEventListener(type, load, { passive: true, signal: used.signal });
   }
+}
+
+/**
+ * The photo walk kept its frames in the Cache API (WEBSITE 25-30): no longer needed, they go, once.
+ */
+function forgetFrames() {
+  if (!('caches' in window)) return;
+  void caches.delete('walk-frames').catch(() => {});
 }

@@ -1,42 +1,19 @@
-import type { CSSProperties, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 
-import {
-  frameAt,
-  frameUrl,
-  journey,
-  stillAt,
-  type SceneId,
-  type Sequence,
-  type StageId,
-} from '@/config/journey.config';
-import { hasFrames } from '@/lib/journey-files';
-
-const { landscape } = journey;
-const portrait = hasFrames(journey.portrait) ? journey.portrait : null;
-
-/** One picture for each shape of screen; the CSS takes the right one, so only that one loads. */
-const still = (scene: SceneId) => {
-  const url = (sequence: Sequence) =>
-    `url(${frameUrl(sequence, frameAt(sequence, stillAt[scene]))})`;
-  // The stills are for computers and tablets (a phone's are drawn, src/app/journey.css): landscape
-  return { '--wide': url(landscape), '--tall': url(landscape) } as CSSProperties;
-};
+import { WALK_SCRIPT, type SceneId, type StageId } from '@/config/journey.config';
 
 /**
- * The walk from the locker room to the pitch, behind the page. The canvas carries the first frame
- * as its background, so it is there at first paint; src/motion/walk.ts draws the rest.
+ * The walk from the locker room to the pitch, behind the page: a drawing (WEBSITE 31,
+ * src/motion/drawn-walk.ts). Before its code (and without it) the canvas shows a still of the same
+ * drawing as its CSS background: the locker room, or the pitch under reduced motion, to save data
+ * and without JavaScript (src/app/walk-stills.css). No image is fetched.
  */
 export function WalkCanvas() {
-  // The first frame is asked for by the intro's script before the first paint, except at level 0
-  // (WEBSITE 30: no photo at all), src/config/journey.config.ts INTRO_SCRIPT
   return (
-    <canvas
-      data-walk
-      data-portrait={portrait ? '' : undefined}
-      className="walk"
-      aria-hidden="true"
-      style={still('locker')}
-    />
+    <>
+      <script dangerouslySetInnerHTML={{ __html: WALK_SCRIPT }} />
+      <canvas data-walk className="walk" aria-hidden="true" />
+    </>
   );
 }
 
@@ -48,14 +25,10 @@ export function WalkDim() {
 /** The panels' colours for each part (src/config/stages.ts). */
 const STAGE: Record<SceneId, StageId> = { locker: 'locker', tunnel: 'tunnel', pitch: 'field' };
 
-/**
- * A part of the page. Without scrubbing, one still picture stands behind it and its panels keep
- * their stage's colours.
- */
+/** A part of the page. Without the motion code its panels keep their stage's colours. */
 export function WalkGroup({ scene, children }: { scene: SceneId; children: ReactNode }) {
   return (
     <div className="walk-group" data-stage={STAGE[scene]}>
-      <div className="walk-still" aria-hidden="true" style={still(scene)} />
       <div className="walk-content">{children}</div>
     </div>
   );

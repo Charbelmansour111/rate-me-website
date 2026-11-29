@@ -470,24 +470,6 @@ test.describe('the cookie choice (a first visit)', () => {
     await expect(page.locator('#f-consent')).not.toBeChecked();
   });
 
-  test('never over the intro: it comes once the intro has gone', async ({ page }) => {
-    test.skip(test.info().project.name === 'mobile', 'no intro on a phone (WEBSITE 27)');
-    test.slow();
-    await page.route('**/journey/pack/**', async (route) => {
-      await new Promise((done) => setTimeout(done, 2500));
-      await route.continue().catch(() => {});
-    });
-    await page.goto('/');
-    await expect(page.locator('html')).toHaveAttribute('data-walk-gate', 'open');
-    await page.waitForTimeout(1500);
-    const banner = page.getByRole('region', { name: 'Cookie choice' });
-    await expect(banner).toHaveCount(0);
-    await expect(page.locator('html')).not.toHaveAttribute('data-walk-gate', 'open', {
-      timeout: 30_000,
-    });
-    await expect(banner).toBeVisible();
-  });
-
   test('in Arabic, right to left', async ({ page }) => {
     test.skip(!ARABIC_ENABLED, 'Arabic is off');
     await page.goto('/ar/privacy');

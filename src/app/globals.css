@@ -1,6 +1,7 @@
 @import 'tailwindcss';
 @import './palette.css';
 @import './motion.css';
+@import './walk-stills.css';
 @import './journey.css';
 @import './pitch.css';
 @import './chrome.css';

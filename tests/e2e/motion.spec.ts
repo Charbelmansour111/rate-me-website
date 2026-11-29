@@ -1,39 +1,8 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
-import {
-  frameAt,
-  journey,
-  loading,
-  pairWindow,
-  sharpWalk,
-  type Sequence,
-} from '../../src/config/journey.config';
-import { frameList, nearest, soften } from '../../src/motion/walk-frames';
 import { ROLE_SHAPES } from '../../src/motion/tactics-data';
 import { ARABIC_ENABLED } from '../../src/config/site';
-import { hasFrames } from '../../src/lib/journey-files';
-
-/** The sequence the page in hand is served. */
-const sequenceFor = (isMobile: boolean) =>
-  isMobile && hasFrames(journey.portrait) ? journey.portrait : journey.landscape;
-
-/** The frames a phone or a computer uses (every second one of a dense set on a phone). */
-const strideOf = async (page: Page) =>
-  Number(await page.locator('[data-walk]').getAttribute('data-stride'));
-/** The frame shown for a share of the walk: the nearest one at that stride. */
-const shownAt = (sequence: Sequence, part: number, stride: number) =>
-  String(nearest(frameList(sequence, stride), frameAt(sequence, part)));
-/** The frames round the walk's position are in: what is asked for is what is drawn. */
-const ready = (page: Page) =>
-  expect(page.locator('[data-walk]')).toHaveAttribute('data-ready', 'true', { timeout: 30_000 });
-
-/**
- * The files of a set fetched in all: every frame at the stride, once, in the background (the
- * first one aside: it is the CSS background).
- */
-const wholeSet = (sequence: Sequence, stride: number) =>
-  frameList(sequence, stride).filter((i) => i !== 0).length;
 
 /** Scrolls like a person does, so the observers see every part of the page. */
 async function scrollThrough(page: Page) {
@@ -51,7 +20,7 @@ const hidden = (page: Page) =>
     [...document.querySelectorAll('main *, footer *')]
       .filter(
         (el) =>
-          !el.closest('svg, .walk, .walk-still, [aria-hidden="true"]') &&
+          !el.closest('svg, .walk, [aria-hidden="true"]') &&
           Number(getComputedStyle(el).opacity) < 1,
       )
       .map((el) => el.outerHTML.slice(0, 100)),
@@ -193,12 +162,10 @@ test('reduced motion: the finished frame, no pinning, no animation', async ({ pa
   }
   await expect(section.locator('.tactics-pin')).toHaveCSS('position', 'static');
   expect(await hidden(page)).toEqual([]);
-  await expect(page.locator('[data-walk]')).toBeHidden();
   await expect(page.locator('html')).not.toHaveAttribute('data-journey');
-  // A still drawing behind each part, on a phone and a computer alike: no photograph (WEBSITE 30)
-  for (const still of await page.locator('.walk-still').all()) {
-    await expect(still).toHaveCSS('background-image', /svg/);
-  }
+  // The walk is a still of the pitch, drawn: no motion, no image (WEBSITE 31)
+  await expect(page.locator('[data-walk]')).not.toHaveAttribute('data-drawn');
+  await expect(page.locator('[data-walk]')).toHaveCSS('background-image', /svg/);
   await expect(page.locator('[data-play-pause]')).toBeHidden();
   // No smooth scrolling: the wheel scrolls as the system does
   await page.mouse.move(600, 400);
@@ -249,368 +216,6 @@ test('the hero runs different plays, and pauses', async ({ page }) => {
   await expect.poll(running).toBe(0);
 });
 
-test('the walk: from the first frame to the last, and every scroll moves it', async ({
-  page,
-  isMobile,
-}) => {
-  test.skip(
-    test.info().project.name === 'mobile',
-    'a phone draws its walk (WEBSITE 27): tests/e2e/phone-walk.spec.ts',
-  );
-  const sequence = sequenceFor(isMobile);
-  await page.goto('/', { waitUntil: 'networkidle' });
-  const walk = page.locator('[data-walk]');
-  const last = String(sequence.count - 1);
-  await expect(page.locator('html')).toHaveAttribute('data-journey', 'on');
-  await expect(walk).toHaveAttribute('data-frame', '0');
-  await expect(page.locator('html')).toHaveAttribute('data-scene', 'locker');
-  // The frames round the start in, so the one asked for is the one shown
-  await ready(page);
-  const stride = await strideOf(page);
-  // Level 1: every second frame (WEBSITE 30)
-  expect(stride).toBe(2);
-
-  const to = (part: number) =>
-    page.evaluate((p) => {
-      const main = document.querySelector('main')!;
-      const top = (main.offsetTop + main.offsetHeight - innerHeight) * p;
-      scrollTo({ top, behavior: 'instant' });
-    }, part);
-  // Clear of a half frame, where a rounded scroll position could fall either side
-  await to(0.44);
-  await ready(page);
-  await expect(walk).toHaveAttribute('data-frame', shownAt(sequence, 0.44, stride));
-  await expect(page.locator('html')).toHaveAttribute('data-scene', 'tunnel');
-  const pixels = () => walk.evaluate((el) => (el as HTMLCanvasElement).toDataURL('image/png'));
-  await to(0.3);
-  await ready(page);
-  await expect(walk).toHaveAttribute('data-frame', shownAt(sequence, 0.3, stride));
-  await page.waitForTimeout(800);
-  const before = await pixels();
-  await page.evaluate(() => scrollBy({ top: 40, behavior: 'instant' }));
-  await expect.poll(pixels).not.toBe(before);
-  await to(1);
-  await ready(page);
-  await expect(walk).toHaveAttribute('data-frame', last);
-  await expect(page.locator('html')).toHaveAttribute('data-scene', 'pitch');
-  // The canvas fills the screen and holds the frames at their own size, whatever the screen
-  const size = await walk.evaluate((el) => {
-    const { width, clientWidth } = el as HTMLCanvasElement;
-    return { width, full: clientWidth >= innerWidth - 20 };
-  });
-  expect(size.full).toBe(true);
-  expect(size.width).toBe(960);
-});
-
-test('the walk: at rest one frame alone, never two blended', async ({ page, isMobile }) => {
-  test.skip(
-    test.info().project.name === 'mobile',
-    'a phone draws its walk (WEBSITE 27): tests/e2e/phone-walk.spec.ts',
-  );
-  const sequence = sequenceFor(isMobile);
-  await page.goto('/', { waitUntil: 'networkidle' });
-  const walk = page.locator('[data-walk]');
-  await expect(page.locator('html')).toHaveAttribute('data-journey', 'on');
-  // The frames round the start in, so the neighbours are the next ones at this stride
-  await ready(page);
-  const s = await strideOf(page);
-  // Fetched and decoded in a worker: the page itself fetched no frame after the first paint, only
-  // level 1's file (WEBSITE 30), handed to the worker as it comes
-  expect(page.workers().length).toBeGreaterThan(0);
-  expect(
-    await page.evaluate(
-      () =>
-        performance
-          .getEntriesByType('resource')
-          .filter(
-            (r) =>
-              r.name.includes('/journey/') &&
-              !r.name.includes('/journey/pack/') &&
-              (r as PerformanceResourceTiming).initiatorType === 'fetch',
-          ).length,
-    ),
-  ).toBe(0);
-  const to = (frame: number, round: (y: number) => number = (y) => y) =>
-    page.evaluate(
-      ([frame, count, ceil]) => {
-        const main = document.querySelector('main')!;
-        const range = main.offsetTop + main.offsetHeight - innerHeight;
-        const top = (range * frame) / (count - 1);
-        scrollTo({ top: ceil ? Math.ceil(top) : top, behavior: 'instant' });
-      },
-      [frame, sequence.count, round === Math.ceil ? 1 : 0] as const,
-    );
-  // Half way between 10 and the next frame: when the walk has eased there and stopped, one of the
-  // two shows alone (WEBSITE 22: a double image held on screen is the ghost)
-  await to(10 + s / 2);
-  await expect
-    .poll(async () => {
-      const a = await walk.evaluate((el) => Number((el as HTMLElement).dataset.at));
-      await page.waitForTimeout(150);
-      return Math.abs(a - (await walk.evaluate((el) => Number((el as HTMLElement).dataset.at))));
-    })
-    .toBeLessThan(0.001);
-  // One frame on show (all of one, none of the other), the one nearest where the walk is: a frame
-  // of the set or, once tier 2 is in, an in-between one (WEBSITE 23)
-  const alone = () =>
-    walk.evaluate((el) => {
-      const { blend, at } = (el as HTMLElement).dataset;
-      const [from, to, alpha] = blend!.split(' ').map(Number);
-      const shown = alpha >= 0.5 ? to : from;
-      return { one: alpha === 0 || alpha === 1, off: Math.abs(shown - Number(at)), from };
-    });
-  await expect.poll(async () => (await alone()).one).toBe(true);
-  expect((await alone()).off).toBeLessThanOrEqual(s / 2 + 0.001);
-  expect((await alone()).from).toBeGreaterThanOrEqual(10);
-  // A whole frame shows alone
-  await to(20, Math.ceil);
-  await expect(walk).toHaveAttribute('data-blend', /^20 \d+(\.5)? 0\.000$/);
-});
-
-test('the walk: the very bottom of the page shows the last frame', async ({ page, isMobile }) => {
-  test.skip(
-    test.info().project.name === 'mobile',
-    'a phone draws its walk (WEBSITE 27): tests/e2e/phone-walk.spec.ts',
-  );
-  const sequence = sequenceFor(isMobile);
-  await page.goto('/', { waitUntil: 'networkidle' });
-  const walk = page.locator('[data-walk]');
-  await expect(page.locator('html')).toHaveAttribute('data-journey', 'on');
-  for (const [part, frame] of [
-    [0, '0'],
-    [0.5, String(frameAt(sequence, 0.5))],
-  ] as const) {
-    await page.evaluate((p) => {
-      const main = document.querySelector('main')!;
-      scrollTo({
-        top: (main.offsetTop + main.offsetHeight - innerHeight) * p,
-        behavior: 'instant',
-      });
-    }, part);
-    await expect(walk).toHaveAttribute('data-frame', frame);
-  }
-  // As far down as the page goes, past the footer: the pitch, the last frame
-  await page.evaluate(() =>
-    scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }),
-  );
-  await expect(walk).toHaveAttribute('data-frame', String(sequence.count - 1));
-  await expect(walk).toHaveAttribute(
-    'data-blend',
-    `${sequence.count - 1} ${sequence.count - 1} 0.000`,
-  );
-  await expect(page.locator('html')).toHaveAttribute('data-scene', 'pitch');
-});
-
-test('the walk: a recorded scroll at 60 frames a second shows no step', async ({
-  page,
-  isMobile,
-}) => {
-  test.skip(
-    test.info().project.name === 'mobile',
-    'a phone draws its walk (WEBSITE 27): tests/e2e/phone-walk.spec.ts',
-  );
-  test.slow();
-  const sequence = sequenceFor(isMobile);
-  await page.goto('/', { waitUntil: 'networkidle' });
-  await expect(page.locator('html')).toHaveAttribute('data-journey', 'on');
-  await ready(page);
-  if (!isMobile) {
-    await page.mouse.move(600, 400);
-    await page.mouse.move(610, 410);
-  }
-  // Every frame held, both levels: the walk as it plays once its frames are in (a first visit's
-  // scroll is measured on its own, review/website-30)
-  const walk = page.locator('[data-walk]');
-  const all = frameList(sequence, 2).length + (isMobile ? 0 : frameList(sharpWalk).length);
-  await expect
-    .poll(() => walk.evaluate((el) => Number((el as HTMLElement).dataset.stored || 0)), {
-      timeout: 60_000,
-    })
-    .toBeGreaterThanOrEqual(all);
-  await ready(page);
-  // Each painted frame against the one before: how much of the picture changed (0 to 255)
-  await page.evaluate((count) => {
-    const canvas = document.querySelector<HTMLCanvasElement>('canvas[data-walk]')!;
-    const probe = document.createElement('canvas');
-    probe.width = 64;
-    probe.height = 36;
-    const context = probe.getContext('2d', { willReadFrequently: true })!;
-    const w = window as unknown as {
-      jumps: number[];
-      frames: string[];
-      lags: number[];
-      steps: number[];
-      blends: [string, number][];
-      times: number[];
-      recording: boolean;
-    };
-    w.steps = [];
-    w.blends = [];
-    w.times = [];
-    w.jumps = [];
-    w.frames = [];
-    w.lags = [];
-    w.recording = true;
-    const main = document.querySelector('main')!;
-    const range = main.offsetTop + main.offsetHeight - innerHeight;
-    let last: Uint8ClampedArray | undefined;
-    let before = Number(canvas.dataset.at);
-    let then = performance.now();
-    const sample = (now: number) => {
-      context.drawImage(canvas, 0, 0, 64, 36);
-      const data = context.getImageData(0, 0, 64, 36).data;
-      if (last) {
-        let sum = 0;
-        for (let i = 0; i < data.length; i += 4) {
-          for (let c = 0; c < 3; c++) sum += Math.abs(data[i + c] - last[i + c]);
-        }
-        w.jumps.push(sum / (64 * 36 * 3));
-        w.frames.push(canvas.dataset.frame!);
-        // Where the picture is against where the page is, in frames of the walk
-        const shown = Number(canvas.dataset.at);
-        w.lags.push(Math.abs(Math.min(1, scrollY / range) * (count - 1) - shown));
-        // How far the walk went since the last painted frame, in frames
-        w.steps.push(Math.abs(shown - before));
-        w.blends.push([canvas.dataset.blend!, shown]);
-        // How long the painted frame took: a slow one may carry the walk further
-        w.times.push(now - then);
-        before = shown;
-      }
-      last = data;
-      then = now;
-      if (w.recording) requestAnimationFrame(sample);
-    };
-    requestAnimationFrame(sample);
-  }, sequence.count);
-  if (isMobile) {
-    // A thumb dragging up the screen, 20px a frame: the walk follows the finger
-    const cdp = await page.context().newCDPSession(page);
-    for (let drag = 0; drag < 4; drag++) {
-      await cdp.send('Input.dispatchTouchEvent', {
-        type: 'touchStart',
-        touchPoints: [{ x: 200, y: 700 }],
-      });
-      for (let i = 1; i <= 25; i++) {
-        await cdp.send('Input.dispatchTouchEvent', {
-          type: 'touchMove',
-          touchPoints: [{ x: 200, y: 700 - i * 20 }],
-        });
-        await page.waitForTimeout(16);
-      }
-      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-    }
-  } else {
-    // Notches of a mouse wheel, glided by smooth scrolling: the walk moves with the page
-    await expect(page.locator('html')).toHaveClass(/(^|\s)lenis(\s|$)/);
-    for (let i = 0; i < 30; i++) {
-      await page.mouse.wheel(0, 100);
-      await page.waitForTimeout(60);
-    }
-  }
-  await page.waitForTimeout(1500);
-  const { jumps, frames, lags, steps, blends, times } = await page.evaluate(() => {
-    const w = window as unknown as {
-      jumps: number[];
-      frames: string[];
-      lags: number[];
-      steps: number[];
-      blends: [string, number][];
-      times: number[];
-      recording: boolean;
-    };
-    w.recording = false;
-    return {
-      jumps: w.jumps,
-      frames: w.frames,
-      lags: w.lags,
-      steps: w.steps,
-      blends: w.blends,
-      times: w.times,
-    };
-  });
-  // Two frames blend only over their pair's window, narrow where the picture moves a lot
-  // (WEBSITE 22), or, at rest, one shows alone
-  for (const [mix, at] of blends) {
-    const [from, to, alpha] = mix.split(' ').map(Number);
-    if (from === to) continue;
-    const along = (at - from) / (to - from);
-    // Never a cut: neighbours at least `softGap` (WEBSITE 29), level 1's frames, two apart or more,
-    // all the way (`lightFade`, WEBSITE 30)
-    const w = soften(pairWindow(sequence, from, to), to - from);
-    const moving =
-      w <= 0 ? Number(along >= 0.5) : Math.min(1, Math.max(0, (along - (0.5 - w)) / (2 * w)));
-    // At rest the nearest alone: on the midpoint itself (as read, to 3 decimals) either one
-    const resting = Math.abs(along - 0.5) < 0.002 ? [0, 1] : [Number(along >= 0.5)];
-    expect(
-      Math.min(Math.abs(alpha - moving), ...resting.map((r) => Math.abs(alpha - r))),
-      `blend ${mix} at ${at}`,
-    ).toBeLessThan(0.02);
-  }
-  // It passed several frames, and moved on most painted frames
-  expect(new Set(frames).size).toBeGreaterThan(5);
-  expect(jumps.filter((jump) => jump > 0.05).length).toBeGreaterThan(20);
-  // No step: the picture changes only as far as the walk moved. A hard cut between two frames of
-  // the old 48-frame set measured 41 here; neighbours in the 191-frame set up to 23.
-  // (a tenth more since WEBSITE 26: following the page, a cut can span a little over one frame)
-  jumps.forEach((jump, i) => expect(jump).toBeLessThanOrEqual(33 * Math.max(1, steps[i])));
-  // One motion with the page (WEBSITE 26): the picture moves as the page does, never more than two
-  // frames of its set from it (and a frame's own blend) on any painted frame, and has caught up once
-  // the page stops
-  const stride = await strideOf(page);
-  lags.forEach((lag, i) => expect(lag, `painted frame ${i}`).toBeLessThanOrEqual(2 * stride + 0.5));
-  expect(steps.length).toBe(times.length);
-  expect(lags[lags.length - 1]).toBeLessThan(0.05);
-});
-
-test('the walk: under smooth scrolling the frame still follows the page', async ({
-  page,
-  isMobile,
-}) => {
-  test.skip(isMobile, 'the mouse wheel');
-  const sequence = sequenceFor(isMobile);
-  await page.goto('/', { waitUntil: 'networkidle' });
-  await expect(page.locator('html')).toHaveAttribute('data-journey', 'on');
-  await page.mouse.move(600, 400);
-  await page.mouse.move(610, 410);
-  await expect(page.locator('html')).toHaveClass(/(^|\s)lenis(\s|$)/);
-  const y = () => page.evaluate(() => scrollY);
-  // One notch glides: part of the way after a moment, more later
-  await page.mouse.wheel(0, 800);
-  await page.waitForTimeout(60);
-  const early = await y();
-  await expect.poll(y).toBeGreaterThan(early + 100);
-  // Spun hard: the page is never held back (WEBSITE 26), and the picture is where it is, from the
-  // thumbnail track if need be, within two frames
-  for (let i = 0; i < 30; i++) {
-    await page.mouse.wheel(0, 700);
-    await page.waitForTimeout(40);
-  }
-  const lag = await page.evaluate(() => {
-    const main = document.querySelector('main')!;
-    const end = main.offsetTop + main.offsetHeight - innerHeight;
-    const at = Number(document.querySelector<HTMLElement>('[data-walk]')!.dataset.at);
-    // The walk ends where the page's walk ends: past it (the footer) the picture holds its last frame
-    return Math.abs(Math.min(1, scrollY / end) * 380 - at);
-  });
-  expect(lag).toBeLessThan(2.5);
-  // Settled: the frame is the one for where the page is
-  let last = -1;
-  await expect.poll(async () => [last, (last = await y())][0] === last).toBe(true);
-  // Past the walk's end (the footer) the walk holds its last frame
-  const progress = await page.evaluate(() => {
-    const main = document.querySelector('main')!;
-    return Math.min(1, scrollY / (main.offsetTop + main.offsetHeight - innerHeight));
-  });
-  expect(progress).toBeGreaterThan(0.1);
-  await ready(page);
-  // It plays there at a frame a screen frame at most (WEBSITE 24): some 200 frames take seconds
-  await expect(page.locator('[data-walk]')).toHaveAttribute(
-    'data-frame',
-    String(frameAt(sequence, progress)),
-    { timeout: 15_000 },
-  );
-});
-
 test('smooth scrolling: no CSS glide fights Lenis', async ({ page, isMobile }) => {
   test.skip(isMobile, 'Lenis smooths the mouse wheel');
   await page.goto('/', { waitUntil: 'networkidle' });
@@ -639,18 +244,149 @@ test('smooth scrolling never stops a scroll that is under way', async ({ page })
   expect(Math.abs((await top()) - 88)).toBeLessThan(30);
 });
 
-test('the walk: open gaps, with no titles on them', async ({ page }) => {
-  test.skip(
-    test.info().project.name === 'mobile',
-    'a phone draws its walk (WEBSITE 27): tests/e2e/phone-walk.spec.ts',
+test('the walk: a drawing, from the locker room through the tunnel to the pitch, no image fetched', async ({
+  page,
+}) => {
+  const asked: string[] = [];
+  page.on('request', (request) => {
+    const url = request.url();
+    if (url.includes('/journey/') || request.resourceType() === 'image') asked.push(url);
+  });
+  let workers = 0;
+  page.on('worker', () => workers++);
+  await page.goto('/', { waitUntil: 'networkidle' });
+  const walk = page.locator('[data-walk]');
+  await expect(walk).toHaveAttribute('data-drawn', '');
+  await expect(page.locator('html')).toHaveAttribute('data-journey', 'on');
+  const seen = new Set<string>();
+  const height = await page.evaluate(() => document.documentElement.scrollHeight);
+  for (let y = 0; y <= height; y += 300) {
+    await page.evaluate((top) => scrollTo({ top, behavior: 'instant' }), y);
+    await page.waitForTimeout(60);
+    seen.add((await page.locator('html').getAttribute('data-scene')) ?? '');
+  }
+  // Every scene, in order of the page
+  expect([...seen].filter(Boolean)).toEqual(['locker', 'tunnel', 'pitch']);
+  // The walk's end is the pitch, at the bottom of the walk
+  await expect.poll(() => walk.getAttribute('data-at'), { timeout: 5000 }).toBe('1.000');
+  // Nothing for the background: no frame, no file, no worker (the page's photos are its own)
+  expect(asked.filter((url) => /journey|walk|\.bin/.test(url))).toEqual([]);
+  expect(workers).toBe(0);
+});
+
+test('the walk: it eases to where the page is, then stops drawing', async ({ page }) => {
+  await page.goto('/', { waitUntil: 'networkidle' });
+  const walk = page.locator('[data-walk]');
+  await expect(walk).toHaveAttribute('data-drawn', '');
+  const end = await page.evaluate(() => {
+    const main = document.querySelector('main')!;
+    return main.offsetTop + main.offsetHeight - innerHeight;
+  });
+  await page.evaluate((top) => scrollTo({ top, behavior: 'instant' }), Math.round(end * 0.4));
+  // A small lerp: on its way at once, there within a second
+  await expect
+    .poll(async () => Number(await walk.getAttribute('data-at')), { timeout: 3000 })
+    .toBeCloseTo(0.4, 2);
+  // At rest it draws nothing more (here, past the tunnel's flicker)
+  await page.evaluate((top) => scrollTo({ top, behavior: 'instant' }), Math.round(end * 0.8));
+  await expect
+    .poll(async () => Number(await walk.getAttribute('data-at')), { timeout: 3000 })
+    .toBeCloseTo(0.8, 2);
+  // Settled: the same frame twice in a row
+  let last = '';
+  await expect
+    .poll(async () => [last, (last = (await walk.getAttribute('data-at')) ?? '')][0] === last, {
+      intervals: [300],
+    })
+    .toBe(true);
+  const draws = await page.evaluate(
+    () =>
+      new Promise<number>((done) => {
+        const context = document.querySelector<HTMLCanvasElement>('[data-walk]')!.getContext('2d')!;
+        let count = 0;
+        const fill = context.fillRect.bind(context);
+        context.fillRect = (...args) => {
+          count++;
+          fill(...args);
+        };
+        setTimeout(() => done(count), 800);
+      }),
   );
+  expect(draws).toBe(0);
+});
+
+test('the walk: under smooth scrolling it follows the page', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'the mouse wheel');
+  await page.goto('/', { waitUntil: 'networkidle' });
+  await expect(page.locator('html')).toHaveAttribute('data-journey', 'on');
+  await page.mouse.move(600, 400);
+  await page.mouse.move(610, 410);
+  await expect(page.locator('html')).toHaveClass(/(^|\s)lenis(\s|$)/);
+  const y = () => page.evaluate(() => scrollY);
+  // One notch glides: part of the way after a moment, more later
+  await page.mouse.wheel(0, 800);
+  await page.waitForTimeout(60);
+  const early = await y();
+  await expect.poll(y).toBeGreaterThan(early + 100);
+  // Spun hard: the page is never held back, and the picture keeps up within a small lerp
+  for (let i = 0; i < 30; i++) {
+    await page.mouse.wheel(0, 700);
+    await page.waitForTimeout(40);
+  }
+  const lag = await page.evaluate(() => {
+    const main = document.querySelector('main')!;
+    const end = main.offsetTop + main.offsetHeight - innerHeight;
+    const at = Number(document.querySelector<HTMLElement>('[data-walk]')!.dataset.at);
+    return Math.abs(Math.min(1, scrollY / end) - at);
+  });
+  expect(lag).toBeLessThan(0.08);
+  // Settled: exactly where the page is
+  let last = -1;
+  await expect.poll(async () => [last, (last = await y())][0] === last).toBe(true);
+  const progress = await page.evaluate(() => {
+    const main = document.querySelector('main')!;
+    return Math.min(1, scrollY / (main.offsetTop + main.offsetHeight - innerHeight));
+  });
+  await expect
+    .poll(async () => Number(await page.locator('[data-walk]').getAttribute('data-at')))
+    .toBeCloseTo(progress, 2);
+});
+
+test('the walk: sharp but within its budget, a phone at 1.5 times its pixels at most', async ({
+  page,
+  isMobile,
+}) => {
+  await page.goto('/', { waitUntil: 'networkidle' });
+  const walk = page.locator('[data-walk]');
+  await expect(walk).toHaveAttribute('data-drawn', '');
+  const { width, height, inner, innerH, dpr } = await walk.evaluate((el) => ({
+    width: (el as HTMLCanvasElement).width,
+    height: (el as HTMLCanvasElement).height,
+    inner: innerWidth,
+    innerH: innerHeight,
+    dpr: devicePixelRatio,
+  }));
+  const most = Math.min(isMobile ? 1.5 : 2, dpr);
+  expect(width).toBe(Math.round(inner * most));
+  expect(height).toBe(Math.round(innerH * most));
+  // Under 80 MB of canvas: the screen's own pixels, and a 128 px bloom
+  expect((width * height * 4) / 1e6).toBeLessThan(80);
+});
+
+test('the walk: the quality governor halves the resolution at its last step', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('walk-quality', '3'));
+  await page.goto('/', { waitUntil: 'networkidle' });
+  const walk = page.locator('[data-walk]');
+  await expect(walk).toHaveAttribute('data-quality', '3');
+  const ratio = await walk.evaluate((el) => (el as HTMLCanvasElement).width / innerWidth);
+  expect(ratio).toBeLessThanOrEqual(1);
+});
+
+test('the walk: open gaps, with no titles on them', async ({ page }) => {
   await page.goto('/', { waitUntil: 'networkidle' });
   const gaps = page.locator('[data-walk-gap]');
   await expect(gaps).toHaveCount(8);
-  await expect(page.locator('html')).toHaveAttribute('data-journey', 'on');
   for (const gap of await gaps.all()) {
-    await gap.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
-    await expect(gap).toHaveAttribute('data-in');
     await expect(gap).toBeEmpty();
     const share = await gap.evaluate((el) => (el as HTMLElement).offsetHeight / innerHeight);
     expect(share).toBeGreaterThanOrEqual(0.59);
@@ -658,192 +394,54 @@ test('the walk: open gaps, with no titles on them', async ({ page }) => {
   }
 });
 
-test('the walk: saving data is the drawing, with no photo at all (WEBSITE 30)', async ({
+test('the walk: saving data is a still of the pitch, and its code never loads', async ({
   page,
 }) => {
   await page.addInitScript(() =>
     Object.defineProperty(navigator, 'connection', { value: { saveData: true } }),
   );
-  const frames = new Set<string>();
+  const scripts: string[] = [];
   page.on('request', (request) => {
-    if (request.url().includes('/journey/')) frames.add(request.url());
+    if (request.resourceType() === 'script') scripts.push(request.url());
   });
   await page.goto('/', { waitUntil: 'networkidle' });
-  await expect(page.locator('html')).toHaveAttribute('data-walk-level', '0');
+  await expect(page.locator('html')).toHaveAttribute('data-walk-still', '');
   await page.mouse.wheel(0, 600);
-  await expect(page.locator('[data-walk]')).toHaveAttribute('data-vector', '');
   await page.waitForTimeout(1500);
-  expect([...frames]).toEqual([]);
-});
-
-test("the walk: level 1's file first, then level 2's frames each once, nearest first", async ({
-  page,
-}) => {
-  test.skip(
-    test.info().project.name === 'mobile',
-    'a phone draws its walk (WEBSITE 27): tests/e2e/phone-walk.spec.ts',
-  );
-  const packs: { url: string; at: number }[] = [];
-  const singles: { url: string; at: number }[] = [];
-  const sharp: { frame: number; at: number }[] = [];
-  let packDone = 0;
-  page.on('request', (request) => {
-    const url = request.url();
-    if (url.includes('/journey/pack/')) packs.push({ url, at: Date.now() });
-    const full = url.match(/\/journey\/full\/f(\d+)\./);
-    if (full) sharp.push({ frame: Number(full[1]), at: Date.now() });
-    else if (url.includes('/journey/light/')) singles.push({ url, at: Date.now() });
-  });
-  page.on('requestfinished', (request) => {
-    if (request.url().includes('/journey/pack/')) packDone = Date.now();
-  });
-  await page.goto('/', { waitUntil: 'networkidle' });
-  await ready(page);
-  expect(await strideOf(page)).toBe(2);
-  // The first paint came before level 1's file
-  const painted = await page.evaluate(
-    () =>
-      performance.timeOrigin + performance.getEntriesByName('first-contentful-paint')[0].startTime,
-  );
-  await expect.poll(() => packs.length, { timeout: 20_000 }).toBe(1);
-  expect(packs[0].url).toMatch(/\/journey\/pack\/light-avif\.bin/);
-  expect(packs[0].at).toBeGreaterThan(painted);
-  // Level 1 as one file: no frame of it on its own but the first (the canvas' CSS background)
-  expect(singles.filter(({ url }) => !/f000\./.test(url))).toEqual([]);
-  // This line is fast: level 2's frames follow, each once, only after level 1's file, nearest the
-  // top first
   const walk = page.locator('[data-walk]');
-  const count = frameList(sharpWalk).length;
-  await expect.poll(() => sharp.length, { timeout: 60_000 }).toBe(count);
-  expect(new Set(sharp.map(({ frame }) => frame)).size).toBe(count);
-  expect(Math.min(...sharp.map(({ at }) => at))).toBeGreaterThanOrEqual(packDone - 50);
-  expect(sharp.slice(0, 20).every(({ frame }) => frame <= 30)).toBe(true);
-  const light = frameList(journey.landscape, 2).length;
-  await expect(walk).toHaveAttribute('data-stored', String(light + count), { timeout: 20_000 });
-  await expect(walk).toHaveAttribute('data-dense', String(count));
-  await expect(walk).toHaveAttribute('data-level', '2');
-  // Only a window is decoded, under 100 MB of pictures: further down, the window moves with it and
-  // the frames it left are let go
-  await page.evaluate(() =>
-    scrollTo({ top: document.documentElement.scrollHeight / 2, behavior: 'instant' }),
+  await expect(walk).not.toHaveAttribute('data-drawn');
+  await expect(walk).toHaveCSS('background-image', /svg/);
+  // The pitch's still: its goal and its stands (the locker room's still has no clip of the pitch)
+  expect(await walk.evaluate((el) => getComputedStyle(el).backgroundImage)).toBe(
+    await page.evaluate(() =>
+      getComputedStyle(document.documentElement).getPropertyValue('--walk-end').trim(),
+    ),
   );
-  await ready(page);
-  const kept = Number(await walk.getAttribute('data-loaded'));
-  expect(kept * ((960 * 540 * 4) / 1e6)).toBeLessThanOrEqual(loading.decodedBytes / 1e6);
 });
 
-/** Serves the page as it is built with a portrait set, whether or not there is one yet. */
-async function withPortrait(page: Page, files: 'there' | 'failing') {
-  await page.route('/', async (route) => {
-    const response = await route.fetch();
-    const body = (await response.text()).replace(
-      /<canvas data-walk="true"( data-portrait="")?/,
-      '<canvas data-walk="true" data-portrait=""',
-    );
-    await route.fulfill({ response, body });
-  });
-  // The portrait set is real (WEBSITE 28); a test can make it fail, its file too (WEBSITE 30)
-  if (files === 'failing') {
-    await page.route(`**${journey.portrait.path}*`, (route) => route.fulfill({ status: 404 }));
-    await page.route('**/journey/pack/light-portrait*', (route) => route.fulfill({ status: 404 }));
-  }
-  const asked: string[] = [];
-  page.on('request', (request) => {
-    if (request.url().includes('/journey/')) asked.push(new URL(request.url()).pathname);
-  });
-  // The frames of a set asked for: one by one, or in its level 1 file (all of them but the first)
-  return (shape: 'landscape' | 'portrait') => {
-    const pack = shape === 'portrait' ? /pack\/light-portrait-/ : /pack\/light-(avif|webp)/;
-    const inPack = asked.filter((path) => pack.test(path)).length;
-    // The first frame is also the CSS background of the page as it was built
-    const single = asked.filter(
-      (path) => path.startsWith(journey[shape].path) && !path.includes('f000'),
-    ).length;
-    return single + inPack * wholeSet(journey[shape], 2);
-  };
-}
-
-test('the walk: a phone held upright plays its portrait set; turned wide, the landscape one', async ({
-  page,
-}) => {
-  test.skip(test.info().project.name === 'mobile', 'set by viewport here');
-  test.slow();
-  const asked = await withPortrait(page, 'there');
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/', { waitUntil: 'networkidle' });
-  const walk = page.locator('[data-walk]');
-  await expect(walk).toHaveAttribute('data-shape', 'portrait');
-  // The whole portrait set (every second frame, as one file: WEBSITE 30), once, in the background
-  await expect
-    .poll(() => asked('portrait'), { timeout: 30_000 })
-    .toBe(wholeSet(journey.portrait, 2));
-  expect(asked('landscape')).toBe(0);
-
-  // A keyboard: shorter, not wider
-  await page.setViewportSize({ width: 390, height: 380 });
-  await page.waitForTimeout(500);
-  await expect(walk).toHaveAttribute('data-shape', 'portrait');
-  expect(asked('landscape')).toBe(0);
-
-  // Turned wider than a phone: the landscape set, every second frame, one by one
-  await page.setViewportSize({ width: 844, height: 390 });
-  await expect(walk).toHaveAttribute('data-shape', 'landscape');
-  await expect
-    .poll(() => asked('landscape'), { timeout: 40_000 })
-    .toBe(wholeSet(journey.landscape, 2));
-});
-
-test('the walk: a tall tablet keeps the landscape walk (WEBSITE 28: portrait is for phones)', async ({
-  page,
-}) => {
-  test.skip(test.info().project.name === 'mobile', 'set by viewport here');
-  const asked = await withPortrait(page, 'there');
-  await page.setViewportSize({ width: 820, height: 1180 });
-  await page.goto('/', { waitUntil: 'networkidle' });
-  await expect(page.locator('[data-walk]')).toHaveAttribute('data-shape', 'landscape');
-  await page.waitForTimeout(2000);
-  expect(asked('portrait')).toBe(0);
-});
-
-test('the walk: wide screens load only the landscape set', async ({ page }) => {
-  const asked = await withPortrait(page, 'there');
-  await page.setViewportSize({ width: 1280, height: 720 });
-  await page.goto('/', { waitUntil: 'networkidle' });
-  await expect(page.locator('[data-walk]')).toHaveAttribute('data-shape', 'landscape');
-  await expect
-    .poll(() => asked('landscape'), { timeout: 20_000 })
-    .toBe(wholeSet(journey.landscape, 2));
-  expect(asked('portrait')).toBe(0);
-});
-
-test('the walk: a phone whose portrait set fails gets the drawing, never landscape', async ({
-  page,
-}) => {
-  test.skip(test.info().project.name === 'mobile', 'set by viewport here');
-  const asked = await withPortrait(page, 'failing');
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/', { waitUntil: 'load' });
-  await page.mouse.move(100, 100);
-  await expect(page.locator('[data-walk]')).toHaveAttribute('data-vector', '', { timeout: 20_000 });
-  expect(asked('landscape')).toBe(0);
-});
-
-test('the walk: without a canvas or its frames, still pictures', async ({ page }) => {
-  test.skip(
-    test.info().project.name === 'mobile',
-    'a phone draws its walk (WEBSITE 27): tests/e2e/phone-walk.spec.ts',
-  );
+test('the walk: without a canvas, the still of the pitch', async ({ page }) => {
   await page.addInitScript(() => {
     HTMLCanvasElement.prototype.getContext = () => null;
   });
   await page.goto('/', { waitUntil: 'networkidle' });
   await expect(page.locator('html')).toHaveAttribute('data-journey', 'off');
-  await expect(page.locator('[data-walk]')).toBeHidden();
-  await expect(page.locator('.walk-still')).toHaveCount(3);
-  for (const still of await page.locator('.walk-still').all()) {
-    await expect(still).toHaveCSS('background-image', /journey/);
-    await expect(still).toHaveCSS('position', 'sticky');
-  }
+  const walk = page.locator('[data-walk]');
+  await expect(walk).toBeVisible();
+  await expect(walk).toHaveCSS('background-image', /svg/);
+});
+
+test('the walk: before its code, a still of the locker room, drawn', async ({ page }) => {
+  // Its code held back: what the first paint shows
+  await page.route('**/*.js', async (route) => {
+    if (/drawn-walk|_next\/static\/chunks/.test(route.request().url())) {
+      await new Promise((done) => setTimeout(done, 2500));
+    }
+    await route.continue().catch(() => {});
+  });
+  await page.goto('/', { waitUntil: 'commit' });
+  const walk = page.locator('[data-walk]');
+  await expect(walk).toBeVisible();
+  expect(await walk.evaluate((el) => getComputedStyle(el).backgroundImage)).toContain('svg');
 });
 
 test('cards: a light and a lean follow the mouse; touch screens only get the reveal', async ({
@@ -1275,11 +873,8 @@ test.describe('without JavaScript', () => {
   test('everything is there', async ({ page }) => {
     await page.goto('/');
     await expect(page.locator('#tactics .tactics-pin')).toHaveCSS('position', 'static');
-    await expect(page.locator('[data-walk]')).toBeHidden();
-    await expect(page.locator('.walk-still').first()).toHaveCSS(
-      'background-image',
-      test.info().project.name === 'mobile' ? /svg/ : /f000/,
-    );
+    // The walk: a still of the pitch, drawn in CSS (WEBSITE 31)
+    await expect(page.locator('[data-walk]')).toHaveCSS('background-image', /svg/);
     for (const view of await page.locator('.showcase-view').all()) await expect(view).toBeVisible();
     for (const el of await page.locator('[data-reveal]').all()) {
       await expect(el).toHaveCSS('opacity', '1');

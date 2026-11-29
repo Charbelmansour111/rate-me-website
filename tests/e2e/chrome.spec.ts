@@ -1,6 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { journey } from '../../src/config/journey.config';
 import { STAGE_STEPS, stageAt, stageColors } from '../../src/config/stages';
 import { ARABIC_ENABLED } from '../../src/config/site';
 
@@ -18,7 +17,7 @@ async function scrollToShare(page: Page, share: number) {
     scrollTo({ top: max * s, behavior: 'instant' });
   }, share);
   // The motion may still be loading; then the walk eases after the scroll
-  // (src/motion/walk-scroll.ts): wait until it has arrived
+  // (src/motion/drawn-walk.ts): wait until it has arrived
   await page.waitForTimeout(700);
   await page.waitForFunction(
     () =>
@@ -34,10 +33,10 @@ async function scrollToShare(page: Page, share: number) {
 
 /** Where the walk is (0 to 1) and the panels' surface colour, as the page has them. */
 const walkState = (page: Page) =>
-  page.evaluate((count) => {
+  page.evaluate(() => {
     const at = Number(document.querySelector<HTMLElement>('[data-walk]')!.dataset.at);
     return {
-      progress: at / (count - 1),
+      progress: at,
       // The panel in the middle of the screen: the colours go on the parts on the screen
       // (WEBSITE 26), not on <html>
       surface: (() => {
@@ -54,7 +53,7 @@ const walkState = (page: Page) =>
         return getComputedStyle(el).getPropertyValue('--st-surface').trim();
       })(),
     };
-  }, journey.landscape.count);
+  });
 
 test.describe('the panels follow the walk', () => {
   test.skip(({ isMobile }) => isMobile, 'the same code on every screen; once is enough');

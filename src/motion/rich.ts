@@ -7,21 +7,15 @@ import { startChrome } from './chrome';
 import { startReveals } from './reveal';
 import { startSmooth } from './smooth';
 import { startTabGlide } from './tabs';
-import type { Walk } from './walk';
-import { followStages } from './stages';
-import { scrubWalk } from './walk-scroll';
 
 gsap.registerPlugin(ScrollTrigger);
 
 /** What follows the scroll: started as soon as GSAP is in, even in the middle of a scroll. */
-export function startScroll(signal: AbortSignal, walk: Walk | undefined) {
-  // A phone (narrow, or a finger): the panels change colour once a stage, no blend (WEBSITE 26)
-  const phone = matchMedia('(max-width: 47.99rem), (pointer: coarse)').matches;
-  // Nor where the walk has gone light (the quality governor)
-  if (walk) scrubWalk(walk, signal, [followStages(signal, () => phone || walk.quality() >= 2)]);
-  // A phone (WEBSITE 27): what costs smoothness goes. Its page line follows the drawing's own loop
-  // (src/motion/pitch-walk.ts): no ScrollTrigger runs there. The words and cards rising in as they
-  // come, and the brush strokes drawing, are effects over content that is there at rest
+export function startScroll(signal: AbortSignal) {
+  // The walk draws itself and moves the panels' colours in its own loop (src/motion/drawn-walk.ts).
+  // A phone (WEBSITE 27): what costs smoothness goes: no ScrollTrigger runs there. The words and
+  // cards rising in as they come, and the brush strokes drawing, are effects over content that is
+  // there at rest
   if (narrow()) return;
   startChrome(signal);
   startBrush(signal);
