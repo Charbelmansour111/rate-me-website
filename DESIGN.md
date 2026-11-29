@@ -166,98 +166,71 @@ describes them; when the two differ, the code wins and this file is updated.
 
 ## Overview
 
-The home page is a walk: a rendered image sequence (our own Blender renders, the masters in
-`public/journey/seq`, 960 x 540) from the locker room through the tunnel to the pitch, scrubbed by
-the scroll behind the page. A phone held upright (under 48rem) plays its own set (WEBSITE 28,
-masters in `public/journey/portrait`), fitted and extended from the landscape frames, not cropped
-to a centre strip. Each is the landscape frame zoomed to 1.1 to 1.4 times the screen's width (more
-in the locker room, so the shirts and the board show), panned along a smoothed path that follows
-the detail (6 px a frame at most), and extended above and below by scene: the locker room's ceiling
-and floor and the tunnel's dark ceiling and glossy floor from short, blurred mirrors of the frame's
-own edges fading into their colours (bright lights masked first); the field's sky as a gradient
-from its top rows, its grass as an out-of-focus foreground (never a row repeated). Fill colours
-average neighbouring frames, so nothing flickers. A phone never asks for a landscape frame.
-Everything is delivered at one of three levels (below); the drawn tactics board (WEBSITE 27,
-`src/motion/pitch-walk.ts`) is level 0, and a still drawing under reduced motion or without
-JavaScript, on a phone and a computer alike.
+The home page is a walk from the locker room through the tunnel to the pitch, drawn (WEBSITE 31):
+a line drawing in the tactics board's hand, thick orange and cream lines (ink on the light theme's
+paper), through which one camera moves with the scroll behind the page. Not one image is fetched
+for it. Its world is lines in metres (`src/motion/scene/world.ts`), drawn on a canvas
+(`src/motion/drawn-walk.ts`); a phone held upright is composed for itself (the same world seen
+wider across, and from higher over the pitch so it fills the height), never a crop of the wide
+view. Arabic mirrors it, left to right.
 Everything people read sits on panels in front of it, and the panels take the colours of the part of
 the walk behind them: warm and light in the locker room, charcoal in the tunnel, deep pitch green
 on the field. Thin pitch lines (a centre circle, corner arcs, a box corner, a dashed pass) tie the
 pieces to football. The mood is a calm, premium sports product, with orange used for what you act
 on. Not brutalist, not loud, no confetti.
 
-The walk moves like film, never like a slideshow (WEBSITE 22). A worker keeps the frames' bytes
-in memory and in the Cache API (the frames are served immutable, their addresses carry the render's
-`rev`) and decodes only a window round the walk. The picture never jumps across frames it does not
-have: it holds on the last one, then moves through the nearest it has; a fast scroll keeps it under
-half a second behind, and it glides to where the page is in a third of a second. Two frames of
-every frame fade into each other by how far their picture moves (`src/config/walk-pairs.ts`, from
-`scripts/walk-pairs.mjs`), at least 0.16 of the way either side of the middle; two of level 1,
-every second frame apart (or further while its file still comes), crossfade all the way, so the
-light walk is soft, never stepped; at rest one frame shows alone.
+### The drawn walk (WEBSITE 31)
 
-The page scrolls freely, natively on touch and through Lenis' glide on a mouse wheel, and the
-picture keeps up with it, one motion (WEBSITE 26): in ordinary scrolling it is where the page is,
-or behind on the frames it has decoded; on a jump of more than 40 frames it shows the nearest frame
-of a thumbnail track (every sixth frame at 320 px, 15 MB) at once, and the exact frame as soon as
-it is decoded. One loop runs everything the scroll drives (GSAP's ticker). While the page moves the
-background fetches only the frames of level 1 near the walk, four at a time (WEBSITE 29), and
-decodes two at a time, level 1's before level 2's (WEBSITE 27: without decoding while moving the
-picture stepped). Decoded frames stay under 84 MB (40 of level 2, 63 of level 1; 46 on a phone),
-under 100 MB with the thumbnails. A quality governor watches the median of the last 90 frames: over
-22 ms, the walk drops level 2, then blending (and the panels' colours change once a stage), then
-half its resolution, then gives way to the drawing for good; it steps back after 2 s under 18 ms
-(never from the drawing). A few slow frames never step it down.
+**Scenes.** Along the walk (0 to 1 of the page above the footer):
+
+| Part   | Walk         | What is drawn                                                                                                                                                                                                                                    |
+| ------ | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Locker | 0 to 0.19    | Lockers down both walls, some open with a shirt inside (no names, no badges), a bench into the depth, ceiling light strips, a tactics board and two shirts on the end wall, its door framed in orange                                            |
+| Tunnel | 0.19 to 0.53 | Rings converging on a bright mouth that grows as you come; handrail lights streaking past, flickering; a breath of rumble                                                                                                                        |
+| Pitch  | 0.53 to 1    | Out of the mouth, the light floods in; up over the goal and the box to the centre circle: grass bands, the markings, both goals, the stands, four floodlights and their beams; the hero's plays run on the grass, their passes drawing in orange |
+
+**Camera.** One continuous move, no cut: a monotone cubic through eight poses (position, tilt), so
+it never overshoots or stops at a pose; the page's position is eased toward with a 90 ms lerp,
+snapped within half a pixel. The light theme's ground is paper in the locker room and on the pitch,
+dark in the tunnel; the dark theme's is night all the way.
+
+**Layers.** Back to front: the ground; the pitch (seen through the tunnel's mouth, and the door,
+until out on it: a clip to the opening's box); the tunnel (through the door until in it), with a
+lamp's bloom at its mouth; the locker room. Each scene fades as the camera leaves it. Lines are
+drawn by style: main (ink or cream), faint (detail), accent (orange, glowing) and light (glowing);
+nearer lines stronger. Glows and blooms are made once (a wide faint stroke under the line, a soft
+bitmap scaled), never a shadow or a filter.
+
+**Cost.** A frame projects the world's 1,400 points (one pass over a typed array), skips every line
+off the screen or under a pixel long, and strokes each line as its own path: one path for many
+lines would make the GPU canvas draw it through a mask of the whole screen (30 fps at 5 megapixels
+where one path a line holds 60). Nothing is allocated. It draws only when the walk moved, the theme
+or the size changed, or, in the tunnel, for its flicker; never in a hidden tab. Its code is its own
+chunk, loaded after the first paint.
+
+**Stills.** Before its code, and without it, the canvas's CSS background is the same drawing as an
+SVG (`src/app/walk-stills.css`, written by `scripts/walk-stills.mjs` from the same world): the locker
+room at first paint; the pitch under reduced motion, to save data or on 2G (`<html
+data-walk-still>`, decided before the first paint), without JavaScript or should the code not load.
+
+**Quality governor.** The median of the last 90 frames: over 22 ms, the walk drops the glow, the
+flicker and the blooms (1), then its detail: tiles, vents, nets, the stands' ribs, the grass bands
+and the beams; the panels' colours then change once a stage (2), then half its resolution (3); after
+2 s under 18 ms it steps back. `walk-quality` in localStorage holds it (the tests).
+
+**Budgets.** 0 image bytes. The walk's chunk under 40 KB gzipped; the stills under 12 KB gzipped
+(render-blocking CSS). The canvas at the screen's size, at twice its density at most on a computer,
+1.5 on a phone: under 80 MB (2576 x 1449 at 2: 60 MB), plus a 128 px bloom and a 64 x 256 beam.
+60 fps on a computer, 45 or more on a phone at four times slower CPU. `tests/unit/journey.test.ts`
+holds the world, the camera and the stills; `tests/e2e/motion.spec.ts` the rest.
+
 The panels' colours blend with the walk only where they show: the values go on the panels on the
 screen and the header, never on `<html>`, whose custom properties restyle every element of the
 page (about 27 ms on a fast computer, whatever the property); 60 steps over the walk. On a phone
 the colours change once, at each boundary.
 
-### The background's levels and budgets (WEBSITE 30)
-
-The walk is light enough for any device and any line. Three levels, chosen in
-`src/motion/walk.ts` (`chooseLevel`, `sharpAllowed`):
-
-| Level | What                                                   | Files                                                                                                    | Bytes                                       |
-| ----- | ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
-| 0     | The drawing: no photo at all, not even the first frame | none                                                                                                     | 0                                           |
-| 1     | Every second frame (191), crossfaded                   | computer 768 x 432 AVIF (WebP without AVIF); phone 360 x 640 WebP; one file each (`public/journey/pack`) | 2.6 MB; phone 1.4 MB (WebP fallback 4.0 MB) |
-| 2     | Every frame (381) at 960 x 540, over level 1           | `public/journey/full`, AVIF only, one by one                                                             | 5.1 MB more: 7.7 MB in all                  |
-
-How the level is chosen:
-
-- **Level 0:** to save data, on 2G or slow 2G, or on a line the browser puts under 1.5 Mbit/s. The
-  page's first script decides it before the first paint and sets `<html data-walk-level="0">`, so
-  CSS asks for no photo. Also on a software renderer (SwiftShader, llvmpipe), and whenever level 1's
-  file comes slower than 1.5 Mbit/s over its first 1.5 s: the file stops and the drawing takes over.
-  Reduced motion shows the still drawing.
-- **Level 1:** everyone else, phones always. The set is one file whose first part is the intro's
-  (every twelfth frame, then the locker room into the tunnel: 0.59 MB on a computer); the rest
-  follows from the top.
-- **Level 2:** a computer whose line carried level 1's file at 10 Mbit/s or more (that visit's
-  speed is noted for the next) and whose browser decodes AVIF. It comes only once level 1 is whole
-  and the first window is decoded, one frame at a time, nearest the walk first, only while the page
-  is still. Each frame takes the place of its level 1 frame as it comes, with a 250 ms fade where
-  it is on show. The quality governor can drop it again.
-
-The in-between frames of WEBSITE 23 (tier 2, RIFE) are no longer delivered: at level 2 every
-frame and the crossfade carry the motion, and their 7.5 MB did not fit the budget.
-
-Budgets: under 1 MB before the page can be used (the page and the intro's part), under 3 MB for a
-smooth first scroll (level 1), under 8 MB for the whole background on a computer and under 4 MB on
-a phone, 0 MB at level 0. `scripts/walk-levels.mjs` writes the sets and the files from the masters;
-`tests/unit/journey.test.ts` holds the budgets.
-
-A first visit on a computer opens on a short intro (WEBSITE 25): the wordmark on the brand black,
-on the centre spot of a faint pitch, a 2px orange line filling as the frames come, and a quiet Skip;
-no sentence. It waits only for the intro's part of level 1's file and the 24 frames nearest the
-start decoded, never more than 6.5 s; then it fades and the rest comes behind it. After it the
-background fetches by distance from the walk, the 60 frames ahead and 20 behind first (WEBSITE 29).
-The Cache API keeps only whole files, under addresses that carry the render, so a second visit
-plays at once from it, with no intro, and a private window never meets stale or partial frames. A
-phone has no intro: its walk shows the frames it holds as they come. Decided before the first
-paint: never on a return visit, at level 0 or under reduced motion. The cookie bar comes after it:
-small, at the bottom, Essential only and Accept the same size.
+The cookie bar comes once the page is quiet: small, at the bottom, Essential only and Accept the
+same size. (The first visit's intro of WEBSITE 25 is gone: there is nothing to wait for.)
 
 ## Colors
 
@@ -324,8 +297,7 @@ sizes are smaller because Readex Pro is wider and taller. Captions and card text
 ## Elevation & Depth
 
 Depth comes from the walk behind the panels, not from shadows. On a computer every effect stays; on
-a phone what costs smoothness goes (WEBSITE 27): its walk full screen, a little brighter and crisper
-(brightness 1.1, contrast 1.05 on the canvas alone), nothing over the text; no
+a phone what costs smoothness goes (WEBSITE 27): its walk full screen, nothing over the text; no
 blended stage colours, no smooth scrolling, no words or cards rising in, no brush strokes drawing,
 no mouse effects (whose code is never loaded there); the header's progress line follows the scroll
 in CSS, and the running line is the still one, every node filled. No `backdrop-filter`, and no
@@ -442,10 +414,9 @@ frame (WEBSITE 20; the drawn card is gone), with "Example" under it.
 
 ### The walk
 
-A canvas fixed behind the page, at the frames' own size and scaled by CSS. One frame shows at a
-time, crossfading only in a short window between neighbours. Without motion: one still picture
-behind each group of sections. Over the last 12% of the page a black layer dims it to 45%
-brightness (never a filter on the canvas).
+A canvas fixed behind the page, at the screen's size, the drawing of the walk (above). Without
+motion: a still of the same drawing, the pitch. Over the last 12% of the page a black layer dims it
+to 45% brightness (never a filter on the canvas).
 
 ### The running line
 
@@ -457,8 +428,9 @@ screen readers.
 
 - GSAP with ScrollTrigger and Lenis, loaded after the first scroll, touch, key or mouse move. Never
   under `prefers-reduced-motion`: the page is then complete and still.
-- One loop: Lenis runs on GSAP's ticker; the walk, the stage colours, the header's progress line,
-  the running line and the dimming are all set from the same scroll.
+- The walk draws in its own loop (requestAnimationFrame, only when something changed) and moves the
+  stage colours with it; GSAP and ScrollTrigger run the sections' choreography, Lenis the mouse
+  wheel's glide on a computer.
 - Content is visible at rest; only what is still below the screen waits to rise in. Headings rise
   word by word, never letter by letter (Arabic letters join). The footer rises in, part by part, as
   its pitch lines draw themselves.
