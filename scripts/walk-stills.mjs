@@ -1,0 +1,168 @@
+// The walk's stills (WEBSITE 31), as CSS: the drawing of src/motion/scene/world.ts, drawn from the
+// camera at the start (the locker room: what the page shows before its motion code draws) and at
+// the end (the pitch: under reduced motion, to save data, without JavaScript), for a wide and a
+// tall screen, in the light and the dark theme. No image file: SVGs in custom properties.
+// Run after changing the world:   node scripts/walk-stills.mjs
+import { execSync } from 'node:child_process';
+import { writeFileSync } from 'node:fs';
+
+import {
+  buildWorld,
+  cameraAt,
+  DEPTHS,
+  depthOf,
+  groundAt,
+  GROUND,
+  INK,
+  nearest,
+  PLACE,
+  SCENE,
+  sceneWeights,
+  SHAPE,
+  STYLE,
+  toCamera,
+  traceFill,
+  traceLine,
+  WIDTHS,
+} from '../src/motion/scene/world.ts';
+
+const world = buildWorld();
+const { points, lines, fills } = world;
+const cam = new Float32Array(points.length);
+const scratch = new Float32Array(64);
+
+/** An SVG path's `d`, written by the world's own tracing. */
+function pen() {
+  const parts = [];
+  return {
+    moveTo: (x, y) => parts.push(`M${Math.round(x)} ${Math.round(y)}`),
+    lineTo: (x, y) => parts.push(`L${Math.round(x)} ${Math.round(y)}`),
+    close: () => parts.push('Z'),
+    get d() {
+      // A point where the last one was adds nothing
+      return parts.filter((part, i) => part[0] === 'M' || part !== parts[i - 1]).join('');
+    },
+  };
+}
+
+const rgba = ([r, g, b, a]) =>
+  a === undefined ? `rgb(${r},${g},${b})` : `rgba(${r},${g},${b},${a})`;
+const mix = (a, b, k) => a.map((v, i) => Math.round((v + (b[i] - v) * k) * 1000) / 1000);
+const STYLE_INK = ['line', 'faint', 'accent', 'light'];
+
+/** One still: the walk at `progress`, `width` x `height`, light or dark. */
+function still(progress, width, height, dark) {
+  const camera = cameraAt(progress, width, height, false, {});
+  const weights = sceneWeights(progress, new Float32Array(3));
+  const shade = groundAt(progress, dark);
+  const tint = Math.min(1, Math.max(0, (progress - 0.5) / 0.12));
+  const ground = mix(
+    mix(GROUND.paper.room, GROUND.night.room, shade),
+    mix(GROUND.paper.pitch, GROUND.night.pitch, shade),
+    tint,
+  );
+  toCamera(points, camera, cam);
+  const out = [];
+  // What is seen through an opening ahead is clipped to it
+  const clips = [];
+  const clipOf = (quad) => {
+    const inCam = toCamera(quad, camera, new Float32Array(quad.length));
+    const p = pen();
+    if (!traceFill(inCam, camera, 0, quad.length / 3, p, scratch)) return null;
+    p.close();
+    return p.d;
+  };
+  if (camera.z < PLACE.door) clips.push(clipOf(world.door));
+  if (camera.z < PLACE.mouth) clips.push(clipOf(world.mouth));
+  const defs = clips.map((d, i) => `<clipPath id='c${i}'><path d='${d}'/></clipPath>`).join('');
+  const group = (scene) => {
+    // The pitch through the mouth (and the door); the tunnel through the door
+    const over =
+      scene === SCENE.pitch
+        ? clips.map((_, i) => i)
+        : scene === SCENE.tunnel && camera.z < PLACE.door
+          ? [0]
+          : [];
+    return over;
+  };
+  for (const scene of [SCENE.pitch, SCENE.tunnel, SCENE.locker]) {
+    const weight = weights[scene];
+    if (weight < 0.01) continue;
+    const body = [];
+    for (let kind = 0; kind < 2; kind++) {
+      const p = pen();
+      for (let i = 0; i < fills.length / SHAPE; i++) {
+        const o = i * SHAPE;
+        if (fills[o + 2] !== scene || fills[o + 3] !== kind || fills[o + 4] & 2) continue;
+        if (traceFill(cam, camera, fills[o], fills[o + 1], p, scratch)) p.close();
+      }
+      if (!p.d) continue;
+      const [paper, night] = INK[kind === 0 ? 'fillLight' : 'wash'];
+      body.push(`<path d='${p.d}' fill='${rgba(mix(paper, night, shade))}'/>`);
+    }
+    for (let style = 0; style < 4; style++) {
+      const [paper, night] = INK[STYLE_INK[style]];
+      const colour = rgba(mix(paper, night, shade));
+      for (let d = 0; d < 3; d++) {
+        const p = pen();
+        for (let i = 0; i < lines.length / SHAPE; i++) {
+          const o = i * SHAPE;
+          if (lines[o + 2] !== scene || lines[o + 3] !== style) continue;
+          // The still is the drawing without its detail (lighter CSS, calmer behind still text)
+          if (lines[o + 4] & 2) continue;
+          if (depthOf(nearest(cam, lines[o], lines[o + 1])) !== d) continue;
+          traceLine(cam, camera, lines[o], lines[o + 1], (lines[o + 4] & 1) === 1, p);
+        }
+        if (!p.d) continue;
+        const alpha = Math.round(weight * DEPTHS[d] * 1000) / 1000;
+        if (style === STYLE.accent || style === STYLE.light) {
+          const glow = Math.round(alpha * (0.1 + 0.12 * shade) * 1000) / 1000;
+          body.push(
+            `<path d='${p.d}' stroke='${colour}' stroke-opacity='${glow}' stroke-width='${WIDTHS[style] * 4.5}'/>`,
+          );
+        }
+        body.push(
+          `<path d='${p.d}' stroke='${colour}' stroke-opacity='${alpha}' stroke-width='${WIDTHS[style]}'/>`,
+        );
+      }
+    }
+    let inner = body.join('');
+    for (const i of group(scene).reverse()) inner = `<g clip-path='url(%23c${i})'>${inner}</g>`;
+    out.push(inner);
+  }
+  const svg =
+    `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 ${width} ${height}' preserveAspectRatio='xMidYMid slice'>` +
+    `<defs>${defs}</defs><g fill='none' stroke-linecap='round' stroke-linejoin='round'>${out.join('')}</g></svg>`;
+  const url = `url("data:image/svg+xml,${svg
+    .replace(/</g, '%3C')
+    .replace(/>/g, '%3E')
+    .replace(/"/g, "'")}")`;
+  return { url, ground: rgba(ground) };
+}
+
+const sizes = { wide: [1440, 810], tall: [420, 860] };
+const block = (dark, shape) => {
+  const [w, h] = sizes[shape];
+  const start = still(0, w, h, dark);
+  const end = still(1, w, h, dark);
+  return [
+    `  --walk-start: ${start.url};`,
+    `  --walk-start-ground: ${start.ground};`,
+    `  --walk-end: ${end.url};`,
+    `  --walk-end-ground: ${end.ground};`,
+  ].join('\n');
+};
+const css = [
+  '/* Written by scripts/walk-stills.mjs from src/motion/scene/world.ts: do not edit by hand.',
+  "   The walk's stills (WEBSITE 31): the locker room (start) and the pitch (end), drawn. */",
+  `:root {\n${block(false, 'wide')}\n}`,
+  `:root[data-theme='dark'] {\n${block(true, 'wide')}\n}`,
+  '@media (orientation: portrait) {',
+  `  :root {\n${block(false, 'tall').replace(/^/gm, '  ')}\n  }`,
+  `  :root[data-theme='dark'] {\n${block(true, 'tall').replace(/^/gm, '  ')}\n  }`,
+  '}',
+  '',
+].join('\n');
+writeFileSync('src/app/walk-stills.css', css);
+console.log(`src/app/walk-stills.css: ${(css.length / 1024).toFixed(1)} KB`);
+execSync('npx prettier --write src/app/walk-stills.css', { stdio: 'ignore' });
