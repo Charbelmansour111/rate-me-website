@@ -2,8 +2,7 @@ import { defineConfig, devices } from '@playwright/test';
 
 import { heldKey, journey } from './src/config/journey.config';
 
-const PORT = 3210;
-const baseURL = `http://localhost:${PORT}`;
+import { baseURL, PORT } from './tests/e2e/states';
 
 /**
  * Every test but the intro's and the cookie choice's own opens the page as a return visit: the

@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { photos } from '../../src/config/photos';
 import { ARABIC_ENABLED } from '../../src/config/site';
+import { firstVisit } from './states';
 
 /** On a phone the language and theme are in the menu. */
 async function openMenu(page: Page, isMobile: boolean) {
@@ -427,19 +428,8 @@ for (const [path, yourData, retention, report] of [
 }
 
 test.describe('the cookie choice (a first visit)', () => {
-  // Nothing noted, nothing cached; the walk full, as in the other tests (a headless browser draws in
-  // software, which would be the drawing: WEBSITE 30)
-  test.use({
-    storageState: {
-      cookies: [],
-      origins: [
-        {
-          origin: 'http://localhost:3210',
-          localStorage: [{ name: 'walk-quality', value: 'full' }],
-        },
-      ],
-    },
-  });
+  // Nothing noted, nothing cached; the walk full (./states.ts)
+  test.use({ storageState: firstVisit });
 
   test('asks once, two equal buttons and the privacy page; kept; Cookie settings asks again', async ({
     page,

@@ -1,25 +1,15 @@
 import { expect, test } from '@playwright/test';
 
 import { ARABIC_ENABLED } from '../../src/config/site';
+import { firstVisit } from './states';
 
 /**
  * The first visit's intro (WEBSITE 25, src/motion/walk-gate.ts): these tests open the page as a
  * first visit, with nothing noted and nothing cached. The intro's frames come as one file
  * (src/config/walk-pack.ts): held back a little, so the intro stays long enough to look at.
  */
-// Nothing noted, nothing cached; the walk full, as in the other tests (a headless browser draws in
-// software, which would be the drawing: WEBSITE 30)
-test.use({
-  storageState: {
-    cookies: [],
-    origins: [
-      {
-        origin: 'http://localhost:3210',
-        localStorage: [{ name: 'walk-quality', value: 'full' }],
-      },
-    ],
-  },
-});
+// Nothing noted, nothing cached; the walk full (./states.ts)
+test.use({ storageState: firstVisit });
 
 const gate = (page: import('@playwright/test').Page) => page.locator('[data-walk-wait]');
 const state = (page: import('@playwright/test').Page) =>
