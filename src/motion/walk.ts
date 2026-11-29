@@ -4,6 +4,7 @@ import {
   frameUrl,
   heldKey,
   journey,
+  LEVEL_KEY,
   loading,
   pairWindow,
   sceneAt,
@@ -21,6 +22,7 @@ import {
   merge,
   nearest,
   outward,
+  soften,
   spacingOf,
   strideFor,
   wanted,
@@ -91,7 +93,7 @@ const connectionOf = () => (navigator as Navigator & { connection?: Connection }
 /** A level forced with localStorage `walk-level` (0, 1 or 2), as the tests and the measures do. */
 function forcedLevel() {
   try {
-    const forced = localStorage.getItem('walk-level');
+    const forced = localStorage.getItem(LEVEL_KEY);
     return forced === '0' || forced === '1' || forced === '2' ? Number(forced) : undefined;
   } catch {
     return undefined;
@@ -122,7 +124,7 @@ const RATE_KEY = 'walk-mbps';
  * Whether level 2 may follow level 1 (WEBSITE 30): a computer, AVIF, and a line measured at
  * `loading.sharpMbps` or more (this visit's level 1 file, else the last visit's).
  */
-export function sharpAllowed(phone: boolean, mbps: number | undefined) {
+export function sharpAllowed(phone: boolean, mbps?: number) {
   const forced = forcedLevel();
   if (forced !== undefined) return forced === 2 && frameFormat.avif;
   if (phone || !frameFormat.avif || connectionOf()?.saveData) return false;
@@ -332,6 +334,9 @@ type Reel = {
   /** The set at its stride (tier 1, level 1) and level 2's frames (tier 2, WEBSITE 30). */
   tier1: number[];
   tier2: number[];
+  /** Tier 1 as a set, and its thumbnail track (every `loading.introEvery`-th frame and the last). */
+  inSet: Set<number>;
+  thumbs: number[];
   /** Positions whose level 2 frame failed: their level 1 frame stays. */
   dull: Set<number>;
   /** The frames of each tier the worker holds. */
@@ -435,6 +440,8 @@ export function startWalk(
   let packed = false;
   /** The intro waits on the first part of level 1's file (else on the frames round the walk). */
   let fromPack = false;
+  /** Level 2 waits for the first window round the walk to be decoded: the intro's frames first. */
+  let sharpWaits = false;
   /** Until the first window round the walk is in, it is decoded a few at a time when quiet. */
   let warmed = false;
   let quiet = false;
@@ -480,9 +487,9 @@ export function startWalk(
   let resting = true;
   const decoder = frameDecoder(stored, signal);
   /**
-   * The thumbnail track (WEBSITE 26): every `introEvery`-th frame of the landscape set at 480 px
-   * (about 0.5 MB each, 34 MB in all), decoded when the page is still. What a fast scroll or a jump
-   * shows until the exact frames are in.
+   * The thumbnail track (WEBSITE 26): every `introEvery`-th frame of the landscape set at
+   * `loading.thumbWidth` px (about 15 MB in all), decoded when the page is still. What a fast scroll
+   * or a jump shows until the exact frames are in.
    */
   const thumbs = new Map<number, Frame>();
   const thumbing = new Set<number>();
@@ -524,7 +531,7 @@ export function startWalk(
       if (one === reel) {
         canvas.dataset.dense = String(one.held2.size);
         // Their bytes are here: the thumbnail track, when the page is still
-        if (thumbs.size < thumbList(one).length) idle(loadThumbs);
+        if (thumbs.size < one.thumbs.length) idle(loadThumbs);
         // The intro's frames are in: now the rest of the set
         if (filling && !introIn && introSet(one).every((i) => one.held1.has(i))) {
           introIn = true;
@@ -533,10 +540,7 @@ export function startWalk(
         // Held whole: a later visit finds it in the Cache API and has no intro
         if (whole) remember(one);
         // Level 1 is held: now level 2, from where the walk is
-        if (one.tier2.length && whole && !one.askedTwo) {
-          one.askedTwo = true;
-          fetchAll(one);
-        }
+        if (whole) askTwo(one);
       }
     }
   }
@@ -555,10 +559,9 @@ export function startWalk(
         ? one.tier1
         : [...one.held1].sort((a, b) => a - b);
     if (!sharpShown() || !one.held2.size) return base;
-    const inSet = new Set(one.tier1);
     return merge(
       base,
-      [...one.held2].filter((i) => !inSet.has(i)).sort((a, b) => a - b),
+      [...one.held2].filter((i) => !one.inSet.has(i)).sort((a, b) => a - b),
     );
   }
 
@@ -566,10 +569,6 @@ export function startWalk(
   const sharpAt = (one: Reel, i: number) => sharpShown() && one.held2.has(i) && !one.dull.has(i);
   const urlOf = (one: Reel, i: number) =>
     sharpAt(one, i) ? frameUrl(sharpWalk, i) : frameUrl(one.sequence, i);
-
-  /** Every `loading.introEvery`-th frame of the set: the thumbnail track (a computer). */
-  const thumbList = (one: Reel) =>
-    one.tier1.filter((i) => i % loading.introEvery === 0 || i === one.tier1[one.tier1.length - 1]);
 
   /** Level 1's file for a reel (src/config/walk-pack.ts). */
   const packOf = (one: Reel) =>
@@ -599,35 +598,27 @@ export function startWalk(
   /** A phone: its first frame is drawn on the canvas at once (below). */
   const narrow = matchMedia('(max-width: 47.99rem)');
 
-  /**
-   * Never a cut in one jump: two neighbouring frames of every frame (level 2) at least a short
-   * crossfade (`loading.softGap` of the way either side of the middle); two of level 1's, every
-   * second frame apart or further while its file still comes, `loading.lightFade` (WEBSITE 30:
-   * softness, never a step).
-   */
-  function soften(window: number, span: number) {
-    if (span > 1.5) return Math.max(window, loading.lightFade);
-    return span > 0.99 && span < 1.01 ? Math.max(window, loading.softGap) : window;
-  }
-
   /** A frame being replaced by its level 2 one where it is on show: it fades out (WEBSITE 30). */
   let fading: { i: number; old: Frame; start: number } | undefined;
+  /** The one animation loop drawing the fade, however many follow each other. */
+  let fadeLoop = 0;
+  function fadeStep() {
+    fadeLoop = 0;
+    if (!fading || signal.aborted || off) return;
+    drawn = '';
+    if (performance.now() - fading.start >= loading.sharpFade) {
+      fading.old.close?.();
+      fading = undefined;
+      draw();
+      return;
+    }
+    draw();
+    fadeLoop = requestAnimationFrame(fadeStep);
+  }
   function fadeOut(i: number, old: Frame) {
     fading?.old.close?.();
     fading = { i, old, start: performance.now() };
-    const step = () => {
-      if (!fading || signal.aborted || off) return;
-      drawn = '';
-      if (performance.now() - fading.start >= loading.sharpFade) {
-        fading.old.close?.();
-        fading = undefined;
-        draw();
-        return;
-      }
-      draw();
-      requestAnimationFrame(step);
-    };
-    requestAnimationFrame(step);
+    fadeLoop ||= requestAnimationFrame(fadeStep);
   }
 
   /**
@@ -743,11 +734,12 @@ export function startWalk(
   function markReady(from: Reel) {
     // As many as may be held decoded, the nearest first (cap)
     const at = frameOf(from);
+    const most = cap(from);
     const list = want(from)
       .sort((a, b) => Math.abs(a - at) - Math.abs(b - at))
-      .slice(0, cap(from));
+      .slice(0, most);
     const missing = list.some((i) => !from.images.has(i) && !from.broken.has(i));
-    canvas.dataset.cap = String(cap(from));
+    canvas.dataset.cap = String(most);
     mark(canvas, 'ready', missing ? 'false' : 'true');
     canvas.dataset.loaded = String(from.images.size);
     canvas.dataset.decoded = String(from.images.size + from.pending.size);
@@ -991,7 +983,7 @@ export function startWalk(
     const one = reel;
     const phone = one.sequence === journey.portrait;
     if (frameOf(one) > loading.introWindow) {
-      if (sharpAllowed(phone, undefined)) sharpen();
+      if (sharpAllowed(phone)) sharpen();
       return;
     }
     const pack = packOf(one);
@@ -1023,8 +1015,18 @@ export function startWalk(
       });
   }
 
-  /** Level 2 waits for the first window round the walk to be decoded: the intro's frames first. */
-  let sharpWaits = false;
+  /** Level 2's frames, in a reel's lists and its addresses (WEBSITE 30). */
+  function addSharp(one: Reel) {
+    one.tier2 = frameList(sharpWalk);
+    for (const at of one.tier2) one.byUrl.set(frameUrl(sharpWalk, at), { tier: 2, at });
+  }
+
+  /** Once level 1 is held whole: level 2's frames, once, from where the walk is. */
+  function askTwo(one: Reel) {
+    if (!one.tier2.length || one.askedTwo) return;
+    one.askedTwo = true;
+    fetchAll(one);
+  }
 
   /** Level 2 on (WEBSITE 30): its frames join the landscape reel, fetched once level 1 is held. */
   function sharpen() {
@@ -1036,13 +1038,9 @@ export function startWalk(
     sharp = true;
     const one = reels.get('landscape');
     if (!one) return;
-    one.tier2 = frameList(sharpWalk);
-    for (const at of one.tier2) one.byUrl.set(frameUrl(sharpWalk, at), { tier: 2, at });
+    addSharp(one);
     drawn = '';
-    if (one.held1.size === one.tier1.length && !one.askedTwo) {
-      one.askedTwo = true;
-      fetchAll(one);
-    }
+    if (one.held1.size === one.tier1.length) askTwo(one);
   }
 
   /**
@@ -1083,17 +1081,17 @@ export function startWalk(
       const phone = innerWidth < loading.phoneWidth;
       const stride = strideFor(sequence, { phone, saveData, slow });
       const tier1 = frameList(sequence, stride);
-      // Level 2 on a computer whose line is fast enough (WEBSITE 30, `sharpen`)
-      const tier2 = sharp && shape === 'landscape' ? frameList(sharpWalk) : [];
       const byUrl = new Map<string, { tier: 1 | 2; at: number }>();
       for (const at of tier1) byUrl.set(frameUrl(sequence, at), { tier: 1, at });
-      for (const at of tier2) byUrl.set(frameUrl(sharpWalk, at), { tier: 2, at });
+      const last = tier1[tier1.length - 1];
       next = {
         sequence,
         stride,
         all: tier1,
         tier1,
-        tier2,
+        tier2: [],
+        inSet: new Set(tier1),
+        thumbs: tier1.filter((i) => i % loading.introEvery === 0 || i === last),
         held1: new Set(),
         held2: new Set(),
         askedTwo: false,
@@ -1103,6 +1101,8 @@ export function startWalk(
         pending: new Set(),
         broken: new Set(),
       };
+      // Level 2 on a computer whose line is fast enough (WEBSITE 30, `sharpen`)
+      if (sharp && shape === 'landscape') addSharp(next);
       reels.set(shape, next);
     }
     if (next === reel) return;
@@ -1148,7 +1148,7 @@ export function startWalk(
     if (!started || moving || signal.aborted || thumbing.size) return;
     const { sequence } = reel;
     if (sequence !== journey.landscape || off) return;
-    const next = thumbList(reel).find(
+    const next = reel.thumbs.find(
       (i) => !thumbs.has(i) && reel.held1.has(i) && !reel.broken.has(i),
     );
     if (next === undefined) return;

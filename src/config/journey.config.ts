@@ -19,8 +19,6 @@ export type Sequence = {
   rev: number;
   /** Only every `every`-th frame has a file (and the last): the light sets (WEBSITE 30). */
   every?: number;
-  /** In-between frames (WEBSITE 23); no set has them now (WEBSITE 30: dropped for the bytes). */
-  between?: { path: string; factor: number; skip?: readonly number[] };
   /** Every frame it has even on a phone (no stride): a set made for the phone (WEBSITE 28). */
   full?: boolean;
   /** Its frames in AVIF as well, next to the WebP ones (WEBSITE 29). */
@@ -181,6 +179,16 @@ export const loading = {
   introFetchers: 6,
 };
 
+/**
+ * Which file the walk fetches (WEBSITE 29): AVIF where the browser decodes it (about 45% fewer
+ * bytes, scripts/walk-levels.mjs), else WebP. Set once by the motion code before the walk starts
+ * (src/motion/walk.ts, chooseFormat); the page itself (the preload, the stills) keeps WebP.
+ */
+export const frameFormat = { avif: false };
+
+/** Where a visit can force a level (0, 1 or 2), as the tests and the measures do (WEBSITE 30). */
+export const LEVEL_KEY = 'walk-level';
+
 /** The keys that scroll the page: held while the intro is up. */
 const INTRO_KEYS = [' ', 'PageDown', 'PageUp', 'ArrowDown', 'ArrowUp', 'Home', 'End'];
 
@@ -204,10 +212,10 @@ export const INTRO_SCRIPT = (() => {
   const { landscape } = journey;
   const key = JSON.stringify(heldKey(landscape, landscape.every ?? 1));
   // The first frame, asked for here (not in the page's head), so level 0 never asks for it
-  const first = (sequence: Sequence) =>
-    JSON.stringify(`${sequence.path}${'0'.repeat(sequence.pad)}.${sequence.ext}?v=${sequence.rev}`);
+  const first = (sequence: Sequence) => JSON.stringify(frameUrl(sequence, 0));
+  const level = JSON.stringify(LEVEL_KEY);
   const keys = JSON.stringify(Object.fromEntries(INTRO_KEYS.map((k) => [k, 1])));
-  return `(function(){try{var d=document.documentElement,c=navigator.connection||{},f=null;try{f=localStorage.getItem('walk-level')}catch(e){}if(f==='0'||(f===null&&(c.saveData||/^(slow-2g|2g)$/.test(c.effectiveType||'')||(c.downlink>0&&c.downlink<${loading.drawingMbps})))){d.dataset.walkLevel='0';return}var m=matchMedia('(prefers-reduced-motion: reduce)').matches,p=innerWidth<${loading.phoneWidth};if(!m&&(!p||innerHeight>innerWidth)){var l=document.createElement('link');l.rel='preload';l.as='image';l.href=p?${first(journey.portrait)}:${first(landscape)};if(!p)l.fetchPriority='high';document.head.appendChild(l)}if(innerWidth<${loading.phoneWidth}||matchMedia('(prefers-reduced-motion: reduce)').matches)return;if(localStorage.getItem(${key})==='1')return;d.dataset.walkGate='open';var K=${keys},o={capture:true,passive:false},t=['wheel','touchmove','keydown'],h=function(e){if(e.key==='Tab'){e.preventDefault();var b=document.querySelector('[data-walk-gate-skip]');if(b)b.focus();return}if(e.touches&&e.touches.length>1)return;if(e.type==='keydown'&&(!K[e.key]||(e.target.closest&&e.target.closest('[data-walk-gate-skip]'))))return;e.preventDefault();e.stopImmediatePropagation()};t.forEach(function(n){addEventListener(n,h,o)});var r=window.__introRelease=function(){t.forEach(function(n){removeEventListener(n,h,o)})};setTimeout(r,9500)}catch(e){}})()`;
+  return `(function(){try{var d=document.documentElement,c=navigator.connection||{},f=null;try{f=localStorage.getItem(${level})}catch(e){}if(f==='0'||(f===null&&(c.saveData||/^(slow-2g|2g)$/.test(c.effectiveType||'')||(c.downlink>0&&c.downlink<${loading.drawingMbps})))){d.dataset.walkLevel='0';return}var m=matchMedia('(prefers-reduced-motion: reduce)').matches,p=innerWidth<${loading.phoneWidth};if(!m&&(!p||innerHeight>innerWidth)){var l=document.createElement('link');l.rel='preload';l.as='image';l.href=p?${first(journey.portrait)}:${first(landscape)};if(!p)l.fetchPriority='high';document.head.appendChild(l)}if(p||m)return;if(localStorage.getItem(${key})==='1')return;d.dataset.walkGate='open';var K=${keys},o={capture:true,passive:false},t=['wheel','touchmove','keydown'],h=function(e){if(e.key==='Tab'){e.preventDefault();var b=document.querySelector('[data-walk-gate-skip]');if(b)b.focus();return}if(e.touches&&e.touches.length>1)return;if(e.type==='keydown'&&(!K[e.key]||(e.target.closest&&e.target.closest('[data-walk-gate-skip]'))))return;e.preventDefault();e.stopImmediatePropagation()};t.forEach(function(n){addEventListener(n,h,o)});var r=window.__introRelease=function(){t.forEach(function(n){removeEventListener(n,h,o)})};setTimeout(r,9500)}catch(e){}})()`;
 })();
 
 /**
@@ -244,24 +252,12 @@ export const framePath = ({ path, pad, ext }: Sequence, i: number) =>
 
 /**
  * A frame's address: its file and the render it is from, so it can be cached for good (the
- * /journey/ files are served immutable, next.config.ts). A fraction is an in-between frame.
+ * /journey/ files are served immutable, next.config.ts).
  */
-/**
- * Which file the walk fetches (WEBSITE 29): AVIF where the browser decodes it (about 45% fewer
- * bytes, scripts/walk-levels.mjs), else WebP. Set once by the motion code before the walk starts
- * (src/motion/walk.ts, chooseFormat); the page itself (the preload, the stills) keeps WebP.
- */
-export const frameFormat = { avif: false };
-
 export function frameUrl(sequence: Sequence, at: number) {
-  const { between, rev, pad } = sequence;
+  const { rev, pad } = sequence;
   // The first frame of a light set stays WebP: the page shows it before a script knows the format
   const ext = sequence.avif && frameFormat.avif && at !== 0 ? 'avif' : sequence.ext;
-  const whole = Math.floor(at);
-  if (between && at !== whole) {
-    const k = Math.round((at - whole) * between.factor);
-    return `${between.path}${String(whole).padStart(pad, '0')}-${k}.${ext}?v=${rev}`;
-  }
   return `${sequence.path}${String(at).padStart(pad, '0')}.${ext}?v=${rev}`;
 }
 

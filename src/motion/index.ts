@@ -35,12 +35,11 @@ export function startMotion(signal: AbortSignal) {
   // alike; it also takes over should the line prove too slow, or the set fail. Else level 1 (and
   // level 2 behind it on a computer on a fast line)
   const phone = matchMedia('(max-width: 47.99rem)').matches;
-  const drawn = Boolean(canvas) && chooseLevel() === 0;
-  if (canvas && drawn) {
+  const drawn = canvas !== null && chooseLevel() === 0;
+  if (drawn) {
     document.documentElement.dataset.walkLevel = '0';
     startPitchWalk(canvas, signal);
   }
-  const toDrawing = () => startPitchWalk(canvas!, signal);
   // On a computer the walk's file format first (AVIF where it decodes, WEBSITE 29): a few
   // milliseconds. A phone's set is WebP alone (WEBSITE 30: as light as its AVIF, and quicker to
   // decode): it starts at once and never wakes an AVIF decoder
@@ -48,9 +47,11 @@ export function startMotion(signal: AbortSignal) {
     !canvas || drawn
       ? Promise.resolve(undefined)
       : phone
-        ? Promise.resolve(startWalk(canvas, signal, toDrawing))
+        ? Promise.resolve(startWalk(canvas, signal, () => startPitchWalk(canvas, signal)))
         : chooseFormat().then(() =>
-            signal.aborted ? undefined : startWalk(canvas, signal, toDrawing),
+            signal.aborted
+              ? undefined
+              : startWalk(canvas, signal, () => startPitchWalk(canvas, signal)),
           );
   // A first visit's intro while the frames come (src/motion/walk-gate.ts); no walk, no intro
   void walkReady.then((walk) => {

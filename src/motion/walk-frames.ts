@@ -19,35 +19,6 @@ export function strideFor(
   return Math.max(thinned, saveData ? 2 : 1, every);
 }
 
-/**
- * The in-between frames of a set, as positions with a fraction: `factor - 1` between each two of
- * its frames, but for the pairs in `skip` (an in-between dropped for an artefact: the real
- * neighbours stand in). None when the set has none.
- */
-export function betweenList({ count, between }: Sequence) {
-  if (!between || between.factor < 2) return [];
-  const skip = new Set(between.skip ?? []);
-  const list: number[] = [];
-  for (let i = 0; i < count - 1; i++) {
-    if (skip.has(i)) continue;
-    for (let k = 1; k < between.factor; k++) list.push(i + k / between.factor);
-  }
-  return list;
-}
-
-/**
- * Tier 2, fetched after the set in use is held, on a good connection (4G, not saving data): on a
- * wide screen and for a set made for the phone the in-between frames; on a phone with a thinned
- * set, the real frames it skips.
- */
-export function tierTwo(sequence: Sequence, stride: number, phone: boolean) {
-  if (phone && stride > 1) {
-    const used = new Set(frameList(sequence, stride));
-    return frameList(sequence, 1).filter((i) => !used.has(i));
-  }
-  return stride === 1 ? betweenList(sequence) : [];
-}
-
 /** The frames in the order to fetch them in the background: from `at` outward, both ways. */
 export function outward(list: readonly number[], at: number) {
   return [...list].sort((a, b) => Math.abs(a - at) - Math.abs(b - at) || a - b);
@@ -187,4 +158,15 @@ export function blend(
 export function covered(frames: Iterable<number>, at: number, reach: number) {
   for (const i of frames) if (Math.abs(i - at) <= reach) return true;
   return false;
+}
+
+/**
+ * Never a cut in one jump: two neighbouring frames of every frame (level 2) at least a short
+ * crossfade (`loading.softGap` of the way either side of the middle); two of level 1's, every
+ * second frame apart or further while its file still comes, `loading.lightFade` (WEBSITE 30:
+ * softness, never a step).
+ */
+export function soften(window: number, span: number) {
+  if (span > 1.5) return Math.max(window, loading.lightFade);
+  return span > 0.99 && span < 1.01 ? Math.max(window, loading.softGap) : window;
 }

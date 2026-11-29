@@ -9,7 +9,7 @@ import {
   sharpWalk,
   type Sequence,
 } from '../../src/config/journey.config';
-import { frameList, nearest } from '../../src/motion/walk-frames';
+import { frameList, nearest, soften } from '../../src/motion/walk-frames';
 import { ROLE_SHAPES } from '../../src/motion/tactics-data';
 import { ARABIC_ENABLED } from '../../src/config/site';
 import { hasFrames } from '../../src/lib/journey-files';
@@ -536,14 +536,7 @@ test('the walk: a recorded scroll at 60 frames a second shows no step', async ({
     const along = (at - from) / (to - from);
     // Never a cut: neighbours at least `softGap` (WEBSITE 29), level 1's frames, two apart or more,
     // all the way (`lightFade`, WEBSITE 30)
-    const span = to - from;
-    const own = pairWindow(sequence, from, to);
-    const w =
-      span > 1.5
-        ? Math.max(own, loading.lightFade)
-        : span > 0.99 && span < 1.01
-          ? Math.max(own, loading.softGap)
-          : own;
+    const w = soften(pairWindow(sequence, from, to), to - from);
     const moving =
       w <= 0 ? Number(along >= 0.5) : Math.min(1, Math.max(0, (along - (0.5 - w)) / (2 * w)));
     // At rest the nearest alone: on the midpoint itself (as read, to 3 decimals) either one

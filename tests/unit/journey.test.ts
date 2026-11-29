@@ -19,16 +19,7 @@ import {
 } from '@/config/journey.config';
 import { hasFrames } from '@/lib/journey-files';
 import { blend, frameList, nearest, shapeFor, strideFor, wanted } from '@/motion/walk';
-import {
-  apart,
-  betweenList,
-  bracket,
-  covered,
-  merge,
-  outward,
-  spacingOf,
-  tierTwo,
-} from '@/motion/walk-frames';
+import { apart, bracket, covered, merge, outward, spacingOf } from '@/motion/walk-frames';
 import { halfMotion, pairMotion } from '@/config/walk-pairs';
 import { walkPacks } from '@/config/walk-pack';
 
@@ -80,10 +71,6 @@ describe('the walk', () => {
     expect(framePath(landscape, 8)).toBe('/journey/light/f008.webp');
     // The address carries the render, so it can be cached for good
     expect(frameUrl(landscape, 8)).toBe(`/journey/light/f008.webp?v=${landscape.rev}`);
-    // In-between frames (WEBSITE 23, none delivered now) are numbered after the frame before them
-    const tiered = { ...landscape, between: { path: '/journey/mid/f', factor: 3 } };
-    expect(frameUrl(tiered, 7 + 1 / 3)).toBe(`/journey/mid/f007-1.webp?v=${landscape.rev}`);
-    expect(frameUrl(tiered, 7 + 2 / 3)).toBe(`/journey/mid/f007-2.webp?v=${landscape.rev}`);
     // AVIF where the browser decodes it (WEBSITE 29), for a set that has it; WebP otherwise
     frameFormat.avif = true;
     try {
@@ -256,17 +243,6 @@ describe('the walk', () => {
   });
   it('fetches the whole set in the background from where the walk is, outward', () => {
     expect(outward([0, 1, 2, 3, 4, 5], 3)).toEqual([3, 2, 4, 1, 5, 0]);
-    // In-between frames, should a set have them (WEBSITE 23): one in every pair, but those skipped
-    const tiered = { ...landscape, count: 4, between: { path: '/x/f', factor: 2, skip: [1] } };
-    expect(betweenList(tiered)).toEqual([0.5, 2.5]);
-    expect(betweenList(landscape)).toEqual([]);
-  });
-  it('tier 2 on a phone with a thinned set: the real frames it skips', () => {
-    const dense = { ...landscape, every: undefined, full: undefined };
-    const phone = tierTwo(dense, 2, true);
-    expect(phone).toHaveLength(190);
-    expect(phone.every((i) => i % 2 === 1)).toBe(true);
-    expect(tierTwo(dense, 2, false)).toEqual([]);
   });
   it('never blends across a frame of the set, and narrows the decoded window where tier 2 is in', () => {
     const all = merge([0, 1, 2, 3], [0.5, 2.5]);
