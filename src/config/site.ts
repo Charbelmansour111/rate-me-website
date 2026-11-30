@@ -33,16 +33,23 @@ export const ARABIC_ENABLED: boolean = true;
 export const LEGAL_UPDATED = '2026-11-28';
 
 /**
- * Who runs Rate Me, shown in the footer and on the privacy page. Every TODO- value is a
- * placeholder to replace with the real details before launch; none of them is real.
+ * Who runs Rate Me, shown in the footer and on the privacy page. A value left empty is not known
+ * yet and is not shown (WEBSITE 31: no placeholders). To fill before launch: the legal or business
+ * name, the city and country, a phone number; the email comes from NEXT_PUBLIC_CONTACT_EMAIL.
  */
-export const business = {
-  name: 'TODO-legal-or-business-name',
-  email: site.contactEmail || 'TODO-contact-email',
-  city: 'TODO-city',
-  country: 'TODO-country',
-  phone: 'TODO-phone',
-} as const;
+export const business: {
+  name: string;
+  email: string;
+  city: string;
+  country: string;
+  phone: string;
+} = {
+  name: '',
+  email: site.contactEmail,
+  city: '',
+  country: '',
+  phone: '',
+};
 
 /**
  * How long the waitlist is kept: until this many months after the app launches, or until the person

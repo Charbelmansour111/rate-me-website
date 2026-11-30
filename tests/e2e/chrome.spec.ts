@@ -361,7 +361,11 @@ test('the end of the page: the walk dims, the pitch is drawn, the footer is up a
   expect(lines.every((o) => Math.abs(o) < 0.5)).toBeTruthy();
   await expect(footer.getByRole('link', { name: 'Privacy' })).toBeVisible();
   await expect(footer.getByRole('link', { name: 'Terms' })).toBeVisible();
-  await expect(footer.locator('#contact-footer')).toBeVisible();
+  // Three columns of links: Product, Company, Legal (WEBSITE 31); no placeholder anywhere
+  for (const name of ['Product', 'Company', 'Legal']) {
+    await expect(footer.getByRole('heading', { name })).toBeVisible();
+  }
+  expect(await footer.innerText()).not.toContain('TODO');
   await expect(footer.locator('[hreflang="ar"]')).toBeVisible();
 });
 

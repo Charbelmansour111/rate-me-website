@@ -51,5 +51,4 @@ export const photos: Photo[] = [
     tone: 'colour',
     what: 'players from behind',
   },
-  { file: 'public/footer/pitch.webp', faces: false, tone: 'colour', what: 'turf, legs and balls' },
 ];

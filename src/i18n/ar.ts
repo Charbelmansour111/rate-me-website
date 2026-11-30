@@ -438,6 +438,9 @@ export const ar: Dictionary = {
   },
   footer: {
     tagline: 'بيت مدرّبي كرة القدم.',
+    product: 'المنتج',
+    company: 'الشركة',
+    legal: 'قانوني',
     privacy: 'الخصوصية',
     terms: 'الشروط',
     contact: 'تواصل معنا',

@@ -420,10 +420,11 @@ for (const [path, yourData, retention, report] of [
     await expect(page.locator('#minors')).toContainText(report);
     // Every email can be unsubscribed from
     await expect(page.locator('#website-why')).toContainText(/unsubscribe|إلغاء الاشتراك/);
-    // Who runs it: on the page and in the footer, each with its own heading
-    await expect(page.locator('#contact-page')).toBeVisible();
-    await expect(page.locator('#contact-footer')).toBeVisible();
-    await expect(page.locator('main dl dd')).toHaveCount(4);
+    // Who runs it: only what is known, never a placeholder (WEBSITE 31)
+    expect(await page.content()).not.toContain('TODO-');
+    const shown = await page.locator('main dl dd').count();
+    expect(shown).toBeLessThanOrEqual(4);
+    if (shown) await expect(page.locator('#contact-page')).toBeVisible();
   });
 }
 

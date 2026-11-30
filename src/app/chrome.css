@@ -232,20 +232,20 @@
   display: block;
 }
 .site-footer {
-  --page: var(--st-surface);
-  --soft: var(--st-soft);
-  --text: var(--st-text);
-  --muted: var(--st-muted);
-  --line: var(--st-line);
-  --edge: var(--st-edge);
-  --accent-text: var(--st-accent-text);
+  /* A dark base, cream text, orange for what you act on: the same in both themes (WEBSITE 31) */
+  --page: #0d0c0b;
+  --soft: #171512;
+  --text: #f6f1e8;
+  --muted: #bdb5a8;
+  --line: #2c2823;
+  --edge: #857d70;
+  --accent: #ff5a00;
+  --accent-text: #ff8a3d;
   position: relative;
   z-index: 1;
   background: var(--page);
   color: var(--text);
-}
-.footer-pitch-wrap {
-  position: relative;
+  color-scheme: dark;
 }
 /* No seam where the walk meets the footer (WEBSITE 19): the walk fades into the footer's own
    colour over the last stretch above it, at every width */
@@ -258,38 +258,74 @@
   background: linear-gradient(to bottom, transparent, var(--page));
   pointer-events: none;
 }
-/* The turf photo behind the drawn pitch: faint, faded at its edges, never under text */
-.footer-photo {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  opacity: 0.3;
-  mask-image: linear-gradient(to bottom, transparent, #000 35%, #000 65%, transparent);
-  pointer-events: none;
-}
-.footer-pitch {
-  position: relative;
-  display: block;
-  width: min(76rem, 100%);
-  height: auto;
-  margin-inline: auto;
-  padding-inline: clamp(1.25rem, 4vw, 2.5rem);
-  opacity: 0.5;
+/* Its one decoration: a thin orange line across the top, drawn in (src/components/drawn-line.tsx) */
+.site-footer > .drawn-rule {
+  --drawn-colour: var(--accent);
 }
 .footer-grid {
   display: grid;
-  gap: 2rem 3rem;
-  padding-block: 2.5rem 3rem;
+  gap: 2.5rem 4rem;
+  padding-block: 3.5rem 2.5rem;
+}
+.footer-brand {
+  display: grid;
+  align-content: start;
+  gap: 1.25rem;
+}
+.footer-language {
+  margin-inline-start: -0.5rem;
+}
+.footer-title {
+  margin-bottom: 0.5rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+:lang(ar) .footer-title {
+  letter-spacing: 0;
+}
+.footer-columns {
+  display: grid;
+  gap: 2rem;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+}
+.footer-link,
+.footer-columns button {
+  display: inline-flex;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--text);
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-underline-offset: 0.3em;
+  transition:
+    color 150ms,
+    text-decoration-color 150ms;
+}
+.footer-link:hover,
+.footer-columns button:hover {
+  color: var(--accent-text);
+  text-decoration-color: currentColor;
+}
+.footer-link:focus-visible,
+.footer-columns button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 0.25rem;
+}
+.footer-rights {
+  padding-block: 1.5rem 2.5rem;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.875rem;
 }
 @media (min-width: 48rem) {
   .footer-grid {
-    grid-template-columns: 1fr auto auto;
-    align-items: start;
-  }
-  .footer-contact {
-    grid-column: 1 / -1;
+    grid-template-columns: minmax(15rem, 1fr) 2fr;
   }
 }
 
@@ -401,8 +437,4 @@
     opacity 400ms ease-out,
     translate 400ms ease-out,
     visibility 0s 400ms;
-}
-/* The language links carry their own padding: line their text up with the links above */
-.footer-language {
-  margin-inline-start: -0.5rem;
 }

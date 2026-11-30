@@ -444,6 +444,9 @@ export const en = {
   },
   footer: {
     tagline: 'A home for football coaches.',
+    product: 'Product',
+    company: 'Company',
+    legal: 'Legal',
     privacy: 'Privacy',
     terms: 'Terms',
     contact: 'Contact',
