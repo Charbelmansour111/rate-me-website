@@ -14,7 +14,7 @@
   :root {
     --drawn-underline: 6px;
     --drawn-divider: 8px;
-    --drawn-corner: 4px;
+    --drawn-corner: 3px;
   }
 }
 .drawn {
@@ -101,9 +101,12 @@
   height: 12px;
 }
 @media (max-width: 47.99rem) {
-  /* A phone: fewer lines */
+  /* A phone: fewer lines, and quieter ones */
   .drawn-band {
     display: none;
+  }
+  .drawn-corner {
+    --drawn-colour: color-mix(in srgb, var(--accent) 55%, transparent);
   }
 }
 
