@@ -493,23 +493,24 @@ test('the tactics paint: behind solid ground, drawn in, still under reduced moti
   await calm.close();
 });
 
-test.describe('the panels stand out from the drawing behind them (WEBSITE 34)', () => {
+test.describe('the panels stand out from the drawing behind them (WEBSITE 34, 35)', () => {
   test.skip(({ isMobile }) => isMobile, 'measured on the wide screen; the palette is the same');
 
   for (const theme of ['light', 'dark'] as const) {
-    test(`${theme}: each panel at least 1.3:1 brighter than the canvas behind it`, async ({
+    test(`${theme}: 1.3:1 over the canvas behind; in the tunnel, black with a light edge`, async ({
       page,
     }) => {
       test.slow();
       await page.addInitScript((t) => localStorage.setItem('theme', t), theme);
       await page.goto('/', { waitUntil: 'networkidle' });
       await wake(page);
-      // The hero as the page opens, each stage in its middle, the tunnel's mouth as the drawing
-      // brightens (the panels turn with it), the pitch and the form at the end
-      for (const share of [0, 0.1, 0.4, 0.5, 0.53, 0.56, 0.8, 0.96]) {
+      // The hero as the page opens, the locker room, the tunnel's three panels (the last as the
+      // drawing brightens behind it at the mouth), the community, the form and the questions:
+      // away from the boundaries, which fall in the gaps between the scenes' panels
+      for (const share of [0, 0.1, 0.25, 0.4, 0.5, 0.53, 0.68, 0.82, 0.96]) {
         await scrollToShare(page, share);
         await page.waitForTimeout(400);
-        const heading = await page.evaluate(() => {
+        const found = await page.evaluate(() => {
           const middle = innerHeight / 2;
           const panels = [...document.querySelectorAll<HTMLElement>('.walk-group .panel')]
             .map((el) => ({ el, box: el.getBoundingClientRect() }))
@@ -520,17 +521,21 @@ test.describe('the panels stand out from the drawing behind them (WEBSITE 34)', 
                 Math.abs((b.box.top + b.box.bottom) / 2 - middle),
             );
           panels[0]?.el.setAttribute('data-measured', '');
-          return panels.length ? '[data-measured]' : '';
+          return panels.length > 0;
         });
-        if (!heading) continue;
-        const { ratio, panel, behind } = await page.evaluate((s) => {
+        if (!found) continue;
+        const m = await page.evaluate(() => {
           const lin = (c: number) => {
             const v = c / 255;
             return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
           };
           const L = (r: number, g: number, b: number) =>
             0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
-          const el = document.querySelector(s)!;
+          const rgba = (css: string) => {
+            const [r, g, b, a = 1] = css.match(/[\d.]+/g)!.map(Number);
+            return { r, g, b, a };
+          };
+          const el = document.querySelector<HTMLElement>('[data-measured]')!;
           el.removeAttribute('data-measured');
           const box = el.getBoundingClientRect();
           const canvas = document.querySelector<HTMLCanvasElement>('[data-walk]')!;
@@ -551,16 +556,35 @@ test.describe('the panels stand out from the drawing behind them (WEBSITE 34)', 
             sum += L(data[i], data[i + 1], data[i + 2]);
             n++;
           }
-          const [r, g, b] = getComputedStyle(el)
-            .backgroundColor.match(/[\d.]+/g)!
-            .map(Number);
-          const lp = L(r, g, b);
-          return { ratio: (lp + 0.05) / (sum / n + 0.05), panel: lp, behind: sum / n };
-        }, heading);
-        expect(
-          ratio,
-          `at ${share}: panel ${panel.toFixed(4)} over ${behind.toFixed(4)}`,
-        ).toBeGreaterThanOrEqual(1.3);
+          const style = getComputedStyle(el);
+          const surface = rgba(style.backgroundColor);
+          const border = rgba(style.borderTopColor);
+          // The 1 px edge as it shows: its colour over the panel's
+          const mix = (c: 'r' | 'g' | 'b') => border[c] * border.a + surface[c] * (1 - border.a);
+          return {
+            stage: el.closest<HTMLElement>('[data-stage]')?.dataset.stage ?? '',
+            panel: L(surface.r, surface.g, surface.b),
+            edge: L(mix('r'), mix('g'), mix('b')),
+            edgeWidth: parseFloat(style.borderTopWidth),
+            glow: style.boxShadow !== 'none' && !/rgba\([^)]*, 0\)/.test(style.boxShadow),
+            behind: sum / n,
+          };
+        });
+        const ratio = (a: number, b: number) => (a + 0.05) / (b + 0.05);
+        const say = `at ${share} (${m.stage}): panel ${m.panel.toFixed(4)} over ${m.behind.toFixed(4)}`;
+        if (m.stage === 'tunnel') {
+          // Black over black (WEBSITE 35): it stands out by its edge, not its luminance. A light
+          // 1 px border well apart from the drawing, and a soft orange glow
+          expect(m.panel, say).toBeLessThan(0.008);
+          expect(m.edgeWidth, say).toBeGreaterThanOrEqual(1);
+          expect(
+            ratio(Math.max(m.edge, m.behind), Math.min(m.edge, m.behind)),
+            say,
+          ).toBeGreaterThanOrEqual(1.3);
+          expect(m.glow, say).toBe(true);
+        } else {
+          expect(ratio(m.panel, m.behind), say).toBeGreaterThanOrEqual(1.3);
+        }
       }
     });
   }

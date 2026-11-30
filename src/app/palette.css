@@ -55,19 +55,19 @@
  * tests/unit/stages.test.ts); src/motion/stages.ts blends them as the walk is scrubbed.
  */
 :root {
-  --st-surface: #46403a;
-  --st-soft: #4e4842;
-  --st-softer: #524c46;
+  --st-surface: #121110;
+  --st-soft: #1c1a18;
+  --st-softer: #24211e;
   --st-text: #f6f1e8;
-  --st-muted: #d6cdc0;
-  --st-accent: #ff7a33;
-  --st-accent-text: #ffb47a;
-  --st-line: #4f4943;
-  --st-edge: #b5ab9e;
-  --st-chalk: #56504a;
+  --st-muted: #c9c1b4;
+  --st-accent: #ff5a00;
+  --st-accent-text: #ff8a3d;
+  --st-line: #2e2a26;
+  --st-edge: #8d8578;
+  --st-chalk: #34302b;
   --st-pitch-line: #ff5a00;
-  --st-panel-edge: #f6f1e833;
-  --st-glow: #ff5a0059;
+  --st-panel-edge: #f6f1e83d;
+  --st-glow: #ff5a0073;
   --st-danger: #ffb4ab;
   --st-band: #f6f1e8;
 }
@@ -89,19 +89,19 @@
   --st-band: #ff8a3d;
 }
 [data-stage='tunnel'] {
-  --st-surface: #46403a;
-  --st-soft: #4e4842;
-  --st-softer: #524c46;
+  --st-surface: #121110;
+  --st-soft: #1c1a18;
+  --st-softer: #24211e;
   --st-text: #f6f1e8;
-  --st-muted: #d6cdc0;
-  --st-accent: #ff7a33;
-  --st-accent-text: #ffb47a;
-  --st-line: #4f4943;
-  --st-edge: #b5ab9e;
-  --st-chalk: #56504a;
+  --st-muted: #c9c1b4;
+  --st-accent: #ff5a00;
+  --st-accent-text: #ff8a3d;
+  --st-line: #2e2a26;
+  --st-edge: #8d8578;
+  --st-chalk: #34302b;
   --st-pitch-line: #ff5a00;
-  --st-panel-edge: #f6f1e833;
-  --st-glow: #ff5a0059;
+  --st-panel-edge: #f6f1e83d;
+  --st-glow: #ff5a0073;
   --st-danger: #ffb4ab;
   --st-band: #f6f1e8;
 }
@@ -123,19 +123,19 @@
   --st-band: #ff8a3d;
 }
 :root[data-theme='dark'] {
-  --st-surface: #46403a;
-  --st-soft: #4e4842;
-  --st-softer: #524c46;
+  --st-surface: #121110;
+  --st-soft: #1c1a18;
+  --st-softer: #24211e;
   --st-text: #f6f1e8;
-  --st-muted: #d6cdc0;
-  --st-accent: #ff7a33;
-  --st-accent-text: #ffb47a;
-  --st-line: #4f4943;
-  --st-edge: #b5ab9e;
-  --st-chalk: #56504a;
+  --st-muted: #c9c1b4;
+  --st-accent: #ff5a00;
+  --st-accent-text: #ff8a3d;
+  --st-line: #2e2a26;
+  --st-edge: #8d8578;
+  --st-chalk: #34302b;
   --st-pitch-line: #ff5a00;
-  --st-panel-edge: #f6f1e833;
-  --st-glow: #ff5a0059;
+  --st-panel-edge: #f6f1e83d;
+  --st-glow: #ff5a0073;
   --st-danger: #ffb4ab;
   --st-band: #f6f1e8;
 }
@@ -157,19 +157,19 @@
   --st-band: #f6f1e8;
 }
 :root[data-theme='dark'] [data-stage='tunnel'] {
-  --st-surface: #46403a;
-  --st-soft: #4e4842;
-  --st-softer: #524c46;
+  --st-surface: #121110;
+  --st-soft: #1c1a18;
+  --st-softer: #24211e;
   --st-text: #f6f1e8;
-  --st-muted: #d6cdc0;
-  --st-accent: #ff7a33;
-  --st-accent-text: #ffb47a;
-  --st-line: #4f4943;
-  --st-edge: #b5ab9e;
-  --st-chalk: #56504a;
+  --st-muted: #c9c1b4;
+  --st-accent: #ff5a00;
+  --st-accent-text: #ff8a3d;
+  --st-line: #2e2a26;
+  --st-edge: #8d8578;
+  --st-chalk: #34302b;
   --st-pitch-line: #ff5a00;
-  --st-panel-edge: #f6f1e833;
-  --st-glow: #ff5a0059;
+  --st-panel-edge: #f6f1e83d;
+  --st-glow: #ff5a0073;
   --st-danger: #ffb4ab;
   --st-band: #f6f1e8;
 }

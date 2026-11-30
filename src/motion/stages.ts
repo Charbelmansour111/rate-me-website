@@ -1,8 +1,8 @@
 import { stageRanges } from '@/config/journey.config';
 import {
-  STAGE_STEPS as STEPS,
+  BLEND_SCREENS,
   STAGES,
-  stageAt,
+  stageOf,
   stagePalettes,
   stageVars,
   type StageTokens,
@@ -21,6 +21,10 @@ import { luminance } from '@/lib/color';
  * in gets them as it does), the header's bar, the scroll cue and the menu. Every part keeps its
  * own stage's colours in the stylesheet underneath (src/app/palette.css).
  *
+ * Where a stage ends is measured on the page (WEBSITE 35): where the open gap between the last panel
+ * of one scene and the first of the next is in the middle of the screen, for this screen's size,
+ * again whenever the page's size changes. So a panel shows its own scene's colours, never a mix.
+ *
  * On a phone, and on a computer that cannot keep up (the quality governor at 2 or more,
  * src/motion/walk-scroll.ts), there is no blend: the colours change once, at each boundary.
  * Without this (reduced motion, no JavaScript) each part of the page has its stage's colours.
@@ -28,7 +32,7 @@ import { luminance } from '@/lib/color';
 export function followStages(signal: AbortSignal, discreteNow: () => boolean = () => false) {
   const root = document.documentElement;
   const theme = () => (root.dataset.theme === 'dark' ? 'dark' : 'light');
-  const cache = new Map<number, Record<string, string>>();
+  const cache = new Map<StageTokens, Record<string, string>>();
   let shown: StageTokens | undefined;
   let vars: Record<string, string> | undefined;
   let shownStep = -1;
@@ -62,26 +66,46 @@ export function followStages(signal: AbortSignal, discreteNow: () => boolean = (
   );
   for (const group of groups) seen.observe(group);
 
+  // Where each stage ends, in walk progress, and how wide a blend is: measured from the panels
+  const page = document.querySelector<HTMLElement>('main');
+  const scenes = [...document.querySelectorAll<HTMLElement>('.walk-group')];
+  let edges: number[] = STAGES.slice(0, -1).map((id) => stageRanges[id].to);
+  let span = 0.03;
+  const measure = () => {
+    if (!page) return;
+    const end = Math.max(1, page.offsetTop + page.offsetHeight - innerHeight);
+    const measured: number[] = [];
+    for (let i = 0; i < scenes.length - 1; i++) {
+      const last = [...scenes[i].querySelectorAll<HTMLElement>('.panel')].at(-1);
+      const next = scenes[i + 1].querySelector<HTMLElement>('.panel');
+      if (!last || !next) return;
+      const gap = (last.getBoundingClientRect().bottom + next.getBoundingClientRect().top) / 2;
+      measured.push((gap + scrollY - innerHeight / 2) / end);
+    }
+    edges = measured;
+    span = (innerHeight * BLEND_SCREENS) / end;
+    // The same step may now be other colours
+    shownStep = Number.NaN;
+  };
+  measure();
+  const sized = new ResizeObserver(measure);
+  if (page) sized.observe(page);
+  addEventListener('resize', measure, { signal });
+
   const apply = (progress: number) => {
     const p = Math.max(0, Math.min(1, progress));
-    const discrete = discreteNow();
-    // Each theme has its own palettes (WEBSITE 31): its steps are counted apart
+    // Each theme has its own palettes (WEBSITE 31): its steps are counted apart. A phone: the
+    // stage it is in, never a blend
     const mode = theme();
-    const offset = mode === 'dark' ? 10_000 : 0;
-    // A phone: the stage it is in, never a blend
-    const found = STAGES.findIndex((id) => p < stageRanges[id].to);
-    const stage = found < 0 ? STAGES.length - 1 : found;
-    const step = (discrete ? -1 - stage : Math.round(p * STEPS)) + offset;
+    const { key, tokens } = stageOf(p, mode, edges, discreteNow() ? 0 : span);
+    const step = key + (mode === 'dark' ? 10_000 : 0);
     if (step === shownStep) return;
     shownStep = step;
-    const tokens = discrete
-      ? stagePalettes[mode][STAGES[stage]]
-      : stageAt((step - offset) / STEPS, mode);
     // Inside a stage it is the same object: nothing to write
     if (tokens === shown) return;
     shown = tokens;
-    vars = cache.get(step);
-    if (!vars) cache.set(step, (vars = stageVars(tokens)));
+    vars = cache.get(tokens);
+    if (!vars) cache.set(tokens, (vars = stageVars(tokens)));
     for (const el of [...fixed, ...onScreen]) write(el);
     // Light or dark ground: the header's logo follows (src/app/chrome.css)
     const tone = luminance(tokens.surface.slice(0, 7)) > 0.3 ? 'light' : 'dark';
@@ -90,6 +114,7 @@ export function followStages(signal: AbortSignal, discreteNow: () => boolean = (
   root.dataset.stages = 'live';
   signal.addEventListener('abort', () => {
     seen.disconnect();
+    sized.disconnect();
     delete root.dataset.stages;
     delete root.dataset.tone;
     const names = shown ? Object.keys(stageVars(shown)) : [];

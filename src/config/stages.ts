@@ -36,10 +36,10 @@ export type StageTokens = {
 export type Theme = 'light' | 'dark';
 
 /**
- * The UI's two palettes (WEBSITE 32, 33): cream with dark text and orange, and the tactics
- * panel's near-black with cream text and orange. The dark theme is near-black all the way; the
- * light theme is cream, but in the tunnel, which is dark in both themes, near-black too. No green
- * anywhere in the UI: the scenes tint only the drawing behind the page.
+ * The UI's palettes (WEBSITE 32 to 35): cream with dark text and orange; charcoal with cream text
+ * and orange; and in the tunnel, in both themes, the tactics panel's near-black (below). The light
+ * theme is cream, the dark theme charcoal, both near-black in the tunnel. No green anywhere in the
+ * UI: the scenes tint only the drawing behind the page.
  */
 const UI_LIGHT: StageTokens = {
   surface: '#f6efe3',
@@ -77,11 +77,33 @@ const UI_DARK: StageTokens = {
   danger: '#ffb4ab',
   band: '#f6f1e8',
 };
-/** Each part of the page in each theme: the same UI palette in every part. */
+/**
+ * The tunnel's UI in both themes (WEBSITE 35): the original tactics panel's near-black, never
+ * taken from the dimmed drawing. Over the black tunnel it stands out by its edge, not its
+ * luminance: a 1 px light border and a soft orange glow. Cards a step lighter, bands solid.
+ */
+const UI_TUNNEL: StageTokens = {
+  surface: '#121110',
+  soft: '#1c1a18',
+  softer: '#24211e',
+  text: '#f6f1e8',
+  muted: '#c9c1b4',
+  accent: '#ff5a00',
+  accentText: '#ff8a3d',
+  line: '#2e2a26',
+  edge: '#8d8578',
+  chalk: '#34302b',
+  pitchLine: '#ff5a00',
+  panelEdge: '#f6f1e83d',
+  glow: '#ff5a0073',
+  danger: '#ffb4ab',
+  band: '#f6f1e8',
+};
+/** Each part of the page in each theme. */
 export const stagePalettes: Record<Theme, Record<StageId, StageTokens>> = {
-  // The tunnel is dark in both themes, so its panels are too (WEBSITE 33), blended in and out
-  light: { locker: UI_LIGHT, tunnel: UI_DARK, field: UI_LIGHT },
-  dark: { locker: UI_DARK, tunnel: UI_DARK, field: UI_DARK },
+  // The tunnel is black in both themes, so its panels are too (WEBSITE 33, 35), blended in and out
+  light: { locker: UI_LIGHT, tunnel: UI_TUNNEL, field: UI_LIGHT },
+  dark: { locker: UI_DARK, tunnel: UI_TUNNEL, field: UI_DARK },
 };
 /** The light theme's palettes (the default). */
 export const stageColors = stagePalettes.light;
@@ -117,6 +139,40 @@ export function stageAt(p: number, theme: Theme = 'light'): StageTokens {
     }
   }
   return colours[STAGES[STAGES.length - 1]];
+}
+
+/**
+ * A blend between two stages in this many steps (WEBSITE 35). The boundaries are measured on the
+ * page (src/motion/stages.ts): each where the open gap between two scenes' panels is in the middle
+ * of the screen, so a panel always shows its own scene's colours, never a mix; the blend runs
+ * over a third of a screen, while that gap crosses it.
+ */
+export const BLEND_STEPS = 8;
+export const BLEND_SCREENS = 0.35;
+const blends = new Map<string, StageTokens>();
+
+/**
+ * The colours at walk progress `p`, with stage `i` ending at `edges[i]` and a blend `span` wide
+ * round each. `key` is the same for the same colours (so nothing is written twice).
+ */
+export function stageOf(p: number, theme: Theme, edges: readonly number[], span: number) {
+  const colours = stagePalettes[theme];
+  const own = (i: number) => ({ key: i * (BLEND_STEPS + 1), tokens: colours[STAGES[i]] });
+  for (let i = 0; i < edges.length; i++) {
+    const from = edges[i] - span / 2;
+    if (p < from) return own(i);
+    if (p > edges[i] + span / 2) continue;
+    const x = span > 0 ? (p - from) / span : 1;
+    const t = Math.round(x * x * (3 - 2 * x) * BLEND_STEPS);
+    const [a, b] = [colours[STAGES[i]], colours[STAGES[i + 1]]];
+    if (t <= 0 || a === b) return own(i);
+    if (t >= BLEND_STEPS) return own(i + 1);
+    const name = `${theme}${i}:${t}`;
+    let tokens = blends.get(name);
+    if (!tokens) blends.set(name, (tokens = blend(a, b, t / BLEND_STEPS)));
+    return { key: i * (BLEND_STEPS + 1) + t, tokens };
+  }
+  return own(edges.length);
 }
 
 /** Two stages mixed at `t`; text pushed lighter or darker wherever the mix would fail AA. */
