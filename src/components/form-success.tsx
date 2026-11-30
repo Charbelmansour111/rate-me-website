@@ -9,8 +9,11 @@ export function FormSuccess({
   newTab,
   communityUrl,
   shareUrl,
+  confirm = false,
 }: {
   t: Dictionary['form']['success'];
+  /** The person must still open the link we emailed (double opt-in). */
+  confirm?: boolean;
   newTab: string;
   communityUrl: string;
   shareUrl: string;
@@ -54,9 +57,9 @@ export function FormSuccess({
         </g>
       </svg>
       <h3 ref={heading} tabIndex={-1} className="display h3 mt-5">
-        {t.title}
+        {confirm ? t.confirmTitle : t.title}
       </h3>
-      <p className="mt-3 text-lg">{t.text}</p>
+      <p className="mt-3 text-lg">{confirm ? t.confirmText : t.text}</p>
       <div className="mt-7 flex flex-wrap gap-3">
         {communityUrl && (
           <a className="btn btn-primary" href={communityUrl} target="_blank" rel="noopener">

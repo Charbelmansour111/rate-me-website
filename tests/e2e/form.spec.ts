@@ -168,6 +168,47 @@ test('shows the server’s own errors', async ({ page, isMobile }) => {
   await expect(page.locator('#f-email')).toBeFocused();
 });
 
+test('with email confirmation on, says to check the inbox', async ({ page }) => {
+  await page.route('**/api/pre-register', (route) =>
+    route.fulfill({ status: 200, json: { ok: true, confirm: true } }),
+  );
+  await page.goto('/');
+  await fill(page);
+  await submit(page);
+  const heading = page.getByRole('heading', { name: 'Check your inbox' });
+  await expect(heading).toBeFocused();
+  await expect(page.getByText('tap the link to confirm')).toBeVisible();
+});
+
+test('says when the email cannot receive mail, on the email field', async ({ page }) => {
+  await page.route('**/api/pre-register', (route) =>
+    route.fulfill({
+      status: 422,
+      json: { ok: false, error: 'invalid', fields: { email: 'emailNoMail' } },
+    }),
+  );
+  await page.goto('/');
+  await fill(page);
+  await submit(page);
+  await expect(page.locator('#e-email')).toContainText('cannot receive email');
+  await expect(page.locator('#f-email')).toBeFocused();
+});
+
+test('the page the confirmation link opens, in both languages, out of search', async ({ page }) => {
+  await page.goto('/confirmed');
+  await expect(page.getByRole('heading', { level: 1, name: "You're on the list" })).toBeVisible();
+  await expect(page.locator('meta[name=robots]')).toHaveAttribute('content', /noindex/);
+  await expect(page.getByRole('link', { name: 'Back to Rate Me' })).toHaveAttribute('href', '/');
+  if (!ARABIC_ENABLED) return;
+  await page.goto('/ar/confirmed');
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  await expect(page.getByRole('heading', { level: 1, name: 'أنت على القائمة' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'العودة إلى Rate Me' })).toHaveAttribute(
+    'href',
+    '/ar',
+  );
+});
+
 test('keeps what was typed when the service is down', async ({ page }) => {
   await page.route('**/api/pre-register', (route) =>
     route.fulfill({ status: 503, json: { ok: false, error: 'unavailable' } }),

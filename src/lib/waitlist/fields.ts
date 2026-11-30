@@ -84,6 +84,7 @@ export type FieldError =
   | 'nameInvalid'
   | 'emailInvalid'
   | 'emailJunk'
+  | 'emailNoMail'
   | 'phoneInvalid'
   | 'roleRequired'
   | 'cityRequired'

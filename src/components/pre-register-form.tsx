@@ -61,6 +61,7 @@ export function PreRegisterForm({
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState('');
   const [status, setStatus] = useState<'idle' | 'sending' | 'done'>('idle');
+  const [confirm, setConfirm] = useState(false);
   const [step, setStep] = useState<1 | 2>(1);
   const [token, setToken] = useState('');
   const [challenge, setChallenge] = useState(0);
@@ -81,7 +82,13 @@ export function PreRegisterForm({
 
   if (status === 'done') {
     return (
-      <FormSuccess t={t.success} newTab={newTab} communityUrl={communityUrl} shareUrl={shareUrl} />
+      <FormSuccess
+        t={t.success}
+        newTab={newTab}
+        communityUrl={communityUrl}
+        shareUrl={shareUrl}
+        confirm={confirm}
+      />
     );
   }
 
@@ -158,6 +165,7 @@ export function PreRegisterForm({
       });
       const result = (await response.json()) as SignupResponse;
       if (result.ok) {
+        setConfirm(result.confirm === true);
         setStatus('done');
         return;
       }

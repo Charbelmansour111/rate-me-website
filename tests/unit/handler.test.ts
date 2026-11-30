@@ -149,6 +149,47 @@ describe('POST /api/pre-register', () => {
     expect(String(verify.mock.calls[0][1].body)).toContain('remoteip=203.0.113.9');
   });
 
+  it('refuses an email whose domain cannot receive mail', async () => {
+    const provider = new MockProvider();
+    const response = await handlePreRegister(
+      new Request('https://getrateme.space/api/pre-register', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', host: 'getrateme.space' },
+        body: JSON.stringify({ ...body, email: 'rami@gmial.com' }),
+      }),
+      {
+        getProvider: () => provider,
+        limiter: new RateLimiter({ limit: 9, windowMs: 1000 }),
+        canReceiveMail: async (email) => !email.endsWith('@gmial.com'),
+      },
+    );
+    expect(response.status).toBe(422);
+    expect(await response.json()).toEqual({
+      ok: false,
+      error: 'invalid',
+      fields: { email: 'emailNoMail' },
+    });
+    expect(provider.entries).toHaveLength(0);
+  });
+
+  it('says to check the inbox when the provider asks to confirm, the same for everyone', async () => {
+    const provider = Object.assign(new MockProvider(), { confirms: true });
+    const post = (payload: object) =>
+      handlePreRegister(
+        new Request('https://getrateme.space/api/pre-register', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', host: 'getrateme.space' },
+          body: JSON.stringify(payload),
+        }),
+        { getProvider: () => provider, limiter: new RateLimiter({ limit: 9, windowMs: 1000 }) },
+      ).then((r) => r.json());
+    const answer = { ok: true, confirm: true };
+    expect(await post(body)).toEqual(answer);
+    // Known, and caught by the honeypot: the very same answer
+    expect(await post(body)).toEqual(answer);
+    expect(await post({ ...body, website: 'x' })).toEqual(answer);
+  });
+
   it("refuses another site's page, even without an Origin", async () => {
     const { post, provider } = setup();
     expect((await post(body, { 'sec-fetch-site': 'cross-site' })).status).toBe(400);

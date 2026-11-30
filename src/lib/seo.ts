@@ -26,9 +26,18 @@ export const viewport: Viewport = {
 
 export function pageMetadata(locale: Locale, path: PagePath): Metadata {
   const t = getDictionary(locale);
-  const legal = path === '/' ? null : getLegal(locale)[path === '/privacy' ? 'privacy' : 'terms'];
-  const title = legal ? `${legal.title} | ${site.name}` : t.meta.title;
-  const description = legal?.description ?? t.meta.description;
+  const legal =
+    path === '/privacy' || path === '/terms'
+      ? getLegal(locale)[path.slice(1) as 'privacy' | 'terms']
+      : null;
+  // Where the confirmation email's link lands: a page for one person, kept out of search
+  const confirmed = path === '/confirmed';
+  const title = legal
+    ? `${legal.title} | ${site.name}`
+    : confirmed
+      ? `${t.confirmed.meta} | ${site.name}`
+      : t.meta.title;
+  const description = legal?.description ?? (confirmed ? t.confirmed.text : t.meta.description);
   const languages = languageAlternates(path);
   const image = { url: `/og/og-${locale}.png`, width: 1200, height: 630, alt: t.meta.ogAlt };
   return {
@@ -53,6 +62,7 @@ export function pageMetadata(locale: Locale, path: PagePath): Metadata {
       images: [image],
     },
     twitter: { card: 'summary_large_image', title, description, images: [image] },
+    ...(confirmed && { robots: { index: false, follow: true } }),
   };
 }
 

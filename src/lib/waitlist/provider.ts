@@ -1,5 +1,7 @@
 import 'server-only';
 
+import { site } from '@/config/site';
+
 import { BrevoProvider } from './brevo';
 import { MailerLiteProvider } from './mailerlite';
 import { MockProvider } from './mock';
@@ -27,7 +29,17 @@ export function getWaitlistProvider(env: Env = process.env): WaitlistProvider {
       if (!Number.isInteger(listId) || listId <= 0) {
         throw new WaitlistProviderError('config: BREVO_LIST_ID must be a number');
       }
-      return new BrevoProvider(required(env, 'BREVO_API_KEY'), listId);
+      // Double opt-in, once its confirmation template exists in Brevo (docs/DEPLOY.md)
+      const template = env.BREVO_DOI_TEMPLATE_ID?.trim();
+      const templateId = Number(template);
+      if (template && (!Number.isInteger(templateId) || templateId <= 0)) {
+        throw new WaitlistProviderError('config: BREVO_DOI_TEMPLATE_ID must be a number');
+      }
+      return new BrevoProvider(
+        required(env, 'BREVO_API_KEY'),
+        listId,
+        template ? { templateId, siteUrl: site.url } : undefined,
+      );
     }
     case 'mailerlite':
       return new MailerLiteProvider(

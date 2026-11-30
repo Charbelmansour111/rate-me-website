@@ -428,6 +428,7 @@ export const en = {
       nameInvalid: 'Enter your name (at least 2 letters).',
       emailInvalid: 'Enter a valid email, like coach@club.com.',
       emailJunk: 'Use an email you check regularly. Temporary addresses do not work here.',
+      emailNoMail: 'This address cannot receive email. Check the part after the @.',
       phoneInvalid: 'Check the number. For example: 03 123 456 or +961 3 123 456.',
       roleRequired: 'Choose your role.',
       cityRequired: 'Enter your city.',
@@ -444,12 +445,21 @@ export const en = {
     success: {
       title: "You're on the list",
       text: 'Thank you. We will email you when early access opens.',
+      confirmTitle: 'Check your inbox',
+      confirmText:
+        'We sent you an email. Open it and tap the link to confirm your place. It can take a minute; if it does not come, look in spam.',
       join: 'Join the community',
       share: 'Share Rate Me',
       shareText: 'Rate Me: a home for football coaches. Pre-register here:',
       copied: 'Link copied',
       copyFailed: 'Copy this link:',
     },
+  },
+  confirmed: {
+    title: "You're on the list",
+    text: 'Your email is confirmed. We will email you when early access opens.',
+    back: 'Back to Rate Me',
+    meta: 'Email confirmed',
   },
   footer: {
     tagline: 'A home for football coaches.',

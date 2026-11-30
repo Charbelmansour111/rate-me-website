@@ -27,8 +27,14 @@ export type WaitlistEntry = {
  */
 export interface WaitlistProvider {
   /**
-   * Resolves when the person is on the list, including when they already were: callers must
-   * not be able to tell the difference. Rejects with a WaitlistProviderError otherwise.
+   * True when a new signup joins only after confirming by email (double opt-in): the provider has
+   * sent a link, and the form says to look in the inbox.
+   */
+  readonly confirms?: boolean;
+  /**
+   * Resolves when the person is on the list (or, when it `confirms`, has been sent the link),
+   * including when they already were: callers must not be able to tell the difference. Rejects
+   * with a WaitlistProviderError otherwise.
    */
   subscribe(entry: WaitlistEntry): Promise<void>;
 }

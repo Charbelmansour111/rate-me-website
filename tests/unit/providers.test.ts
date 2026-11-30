@@ -142,6 +142,60 @@ describe('roles reach the providers as they are', () => {
   });
 });
 
+describe('Brevo with double opt-in', () => {
+  const provider = new BrevoProvider('brevo-key', 7, {
+    templateId: 12,
+    siteUrl: 'https://getrateme.space',
+  });
+
+  it('says the person must confirm', () => {
+    expect(provider.confirms).toBe(true);
+    expect(new BrevoProvider('k', 7).confirms).toBe(false);
+  });
+
+  it('asks a new person to confirm, landing on the page in their language', async () => {
+    const api = mockFetch([404, { code: 'document_not_found' }], [201]);
+    await provider.subscribe({ ...entry, locale: 'ar' });
+    expect(api.call(0)).toMatchObject({
+      url: 'https://api.brevo.com/v3/contacts/rami%40club.lb',
+      method: 'GET',
+    });
+    const sent = api.call(1);
+    expect(sent.url).toBe('https://api.brevo.com/v3/contacts/doubleOptinConfirmation');
+    expect(sent.body).toMatchObject({
+      email: 'rami@club.lb',
+      includeListIds: [7],
+      templateId: 12,
+      redirectionUrl: 'https://getrateme.space/ar/confirmed',
+      attributes: { FULLNAME: 'Rami Haddad', LOCALE: 'ar', CONSENT_AT: entry.consentAt },
+    });
+    // Not added before they confirm
+    expect(sent.body.listIds).toBeUndefined();
+  });
+
+  it('sends nothing to someone already on the list', async () => {
+    const api = mockFetch([200, { email: 'rami@club.lb', listIds: [3, 7] }]);
+    await provider.subscribe(entry);
+    expect(api.count()).toBe(1);
+  });
+
+  it('asks a known contact on another list to confirm this one', async () => {
+    const api = mockFetch([200, { email: 'rami@club.lb', listIds: [3] }], [204]);
+    await provider.subscribe(entry);
+    expect(api.call(1).url).toMatch(/doubleOptinConfirmation$/);
+    expect(api.call(1).body.redirectionUrl).toBe('https://getrateme.space/confirmed');
+  });
+
+  it('fails without leaking personal details or the key', async () => {
+    mockFetch([404], [400, { code: 'invalid_parameter', message: 'rami@club.lb' }]);
+    const failure = provider.subscribe(entry);
+    await expect(failure).rejects.toThrow('brevo: confirmation HTTP 400 (invalid_parameter)');
+    await expect(failure).rejects.not.toThrow(/rami|brevo-key/);
+    mockFetch([500]);
+    await expect(provider.subscribe(entry)).rejects.toThrow('brevo: lookup HTTP 500');
+  });
+});
+
 describe('provider selection', () => {
   it('keeps one entry per email in the mock', async () => {
     const mock = new MockProvider();
@@ -162,6 +216,15 @@ describe('provider selection', () => {
       }),
     ).toBeInstanceOf(MailerLiteProvider);
     expect(getWaitlistProvider({ NODE_ENV: 'development' })).toBeInstanceOf(MockProvider);
+  });
+
+  it('turns on double opt-in with BREVO_DOI_TEMPLATE_ID', () => {
+    const brevo = { WAITLIST_PROVIDER: 'brevo', BREVO_API_KEY: 'k', BREVO_LIST_ID: '7' };
+    expect(getWaitlistProvider(brevo).confirms).toBe(false);
+    expect(getWaitlistProvider({ ...brevo, BREVO_DOI_TEMPLATE_ID: '12' }).confirms).toBe(true);
+    expect(() => getWaitlistProvider({ ...brevo, BREVO_DOI_TEMPLATE_ID: 'abc' })).toThrow(
+      'config:',
+    );
   });
 
   it.each([

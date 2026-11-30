@@ -5,7 +5,8 @@ import { signupSchema, toFieldErrors } from './schema';
 import { WaitlistProviderError, type WaitlistProvider } from './types';
 
 export type SignupResponse =
-  | { ok: true }
+  /** `confirm`: the person must open the link we emailed before they are on the list. */
+  | { ok: true; confirm?: boolean }
   | {
       ok: false;
       error: 'bad_request' | 'invalid' | 'rate_limited' | 'challenge_failed' | 'unavailable';
@@ -66,11 +67,23 @@ export async function handlePreRegister(
     limiter: RateLimiter;
     /** Per email: one address cannot be submitted over and over (nor, later, mailed over and over). */
     emailLimiter?: RateLimiter;
+    /** Whether the email's domain can receive mail (src/lib/waitlist/mail-domain.ts). */
+    canReceiveMail?: (email: string) => Promise<boolean>;
     now?: () => Date;
   },
 ): Promise<Response> {
   const isJson = request.headers.get('content-type')?.startsWith('application/json');
   if (!isJson || !sameOrigin(request)) return reply(400, { ok: false, error: 'bad_request' });
+
+  // The same answer whatever happened: new, known, or caught by the honeypot
+  const confirms = () => {
+    try {
+      return deps.getProvider().confirms === true;
+    } catch {
+      return false;
+    }
+  };
+  const done = () => reply(200, confirms() ? { ok: true, confirm: true } : { ok: true });
 
   const ip = clientIp(request.headers);
   const limited = (retryAfterSeconds: number) =>
@@ -93,7 +106,7 @@ export async function handlePreRegister(
   }
 
   // Honeypot: people never see this field. Answer like a success so bots learn nothing.
-  if (body.website) return reply(200, { ok: true });
+  if (body.website) return done();
 
   const parsed = signupSchema.safeParse(body);
   if (!parsed.success) {
@@ -103,6 +116,9 @@ export async function handlePreRegister(
   // Hashed like the address: no list of emails is kept in memory
   const byEmail = deps.emailLimiter?.check(hashIp(`email:${email}`));
   if (byEmail && !byEmail.allowed) return limited(byEmail.retryAfterSeconds);
+  if (deps.canReceiveMail && !(await deps.canReceiveMail(email))) {
+    return reply(422, { ok: false, error: 'invalid', fields: { email: 'emailNoMail' } });
+  }
 
   if (!(await verifyTurnstile(body.turnstileToken, { host: request.headers.get('host'), ip }))) {
     return reply(403, { ok: false, error: 'challenge_failed' });
@@ -110,16 +126,12 @@ export async function handlePreRegister(
 
   const running = underWay.get(email);
   if (running) {
-    return (await running)
-      ? reply(200, { ok: true })
-      : reply(503, { ok: false, error: 'unavailable' });
+    return (await running) ? done() : reply(503, { ok: false, error: 'unavailable' });
   }
   const signup = subscribe();
   underWay.set(email, signup);
   try {
-    return (await signup)
-      ? reply(200, { ok: true })
-      : reply(503, { ok: false, error: 'unavailable' });
+    return (await signup) ? done() : reply(503, { ok: false, error: 'unavailable' });
   } finally {
     underWay.delete(email);
   }

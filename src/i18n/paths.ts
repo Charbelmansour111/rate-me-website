@@ -5,6 +5,6 @@
 export type Locale = 'en' | 'ar';
 
 /** English lives at the root ("/privacy"), Arabic under "/ar" ("/ar/privacy"). */
-export type PagePath = '/' | '/privacy' | '/terms';
+export type PagePath = '/' | '/privacy' | '/terms' | '/confirmed';
 export const localePath = (locale: Locale, path: PagePath = '/') =>
   locale === 'en' ? path : path === '/' ? '/ar' : `/ar${path}`;
