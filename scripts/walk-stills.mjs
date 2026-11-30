@@ -13,6 +13,7 @@ import {
   depthOf,
   groundAt,
   GROUND,
+  GROUP,
   INK,
   nearest,
   PLACE,
@@ -24,6 +25,7 @@ import {
   traceLine,
   WIDTHS,
 } from '../src/motion/scene/world.ts';
+import { formation, STAND } from '../src/motion/scene/match.ts';
 
 const world = buildWorld();
 const { points, lines, fills } = world;
@@ -88,7 +90,7 @@ function still(progress, width, height, dark) {
     const weight = weights[scene];
     if (weight < 0.01) continue;
     const body = [];
-    for (let kind = 0; kind < 2; kind++) {
+    for (let kind = 0; kind < 3; kind++) {
       const p = pen();
       for (let i = 0; i < fills.length / SHAPE; i++) {
         const o = i * SHAPE;
@@ -96,7 +98,7 @@ function still(progress, width, height, dark) {
         if (traceFill(cam, camera, fills[o], fills[o + 1], p, scratch)) p.close();
       }
       if (!p.d) continue;
-      const [paper, night] = INK[kind === 0 ? 'fillLight' : 'wash'];
+      const [paper, night] = INK[kind === 0 ? 'fillLight' : kind === 1 ? 'wash' : 'shade'];
       body.push(`<path d='${p.d}' fill='${rgba(mix(paper, night, shade))}'/>`);
     }
     for (let style = 0; style < 4; style++) {
@@ -110,6 +112,8 @@ function still(progress, width, height, dark) {
           // The still is the drawing without its detail (lighter CSS, calmer behind still text)
           if (lines[o + 4] & 2) continue;
           if (depthOf(nearest(cam, lines[o], lines[o + 1])) !== d) continue;
+          // Small objects far off (a shirt at the corridor's end) are a few pixels in a still: left out
+          if (d >= 1 && lines[o + 4] >> GROUP) continue;
           traceLine(cam, camera, lines[o], lines[o + 1], (lines[o + 4] & 1) === 1, p);
         }
         if (!p.d) continue;
@@ -123,6 +127,40 @@ function still(progress, width, height, dark) {
     let inner = body.join('');
     for (const i of group(scene).reverse()) inner = `<g clip-path='url(%23c${i})'>${inner}</g>`;
     out.push(inner);
+  }
+  // On the pitch: the match as a still (WEBSITE 32): both teams in formation, the crowd behind
+  // the far goal, a row of heads per tier
+  if (progress > 0.6) {
+    const at = (x, y, z) => {
+      const c = toCamera(new Float32Array([x, y, z]), camera, new Float32Array(3));
+      return c[2] < 0.5
+        ? null
+        : [camera.cx + (camera.f * c[0]) / c[2], camera.cy - (camera.f * c[1]) / c[2], c[2]];
+    };
+    const crowd = dark ? [245, 236, 217, 0.45] : [11, 11, 12, 0.3];
+    const heads = [];
+    for (const [y, z] of STAND.tiers) {
+      for (let x = -STAND.width + 2; x < STAND.width; x += 4) {
+        const p = at(x, y + 0.6, z);
+        if (p) heads.push(`M${Math.round(p[0] - 1.5)} ${Math.round(p[1])}h3`);
+      }
+    }
+    out.push(`<path d='${heads.join('')}' stroke='${rgba(crowd)}' stroke-width='3'/>`);
+    const fills = ['rgb(255,90,0)', dark ? 'rgb(246,241,232)' : 'rgb(255,252,247)'];
+    for (const team of [0, 1]) {
+      const players = formation(team, 11);
+      const dots = [];
+      for (let i = 0; i < players.length; i += 2) {
+        const p = at(players[i], 0.9, players[i + 1]);
+        if (p)
+          dots.push(
+            `<circle cx='${Math.round(p[0])}' cy='${Math.round(p[1])}' r='${Math.max(3, Math.round((camera.f * 0.7) / p[2]))}'/>`,
+          );
+      }
+      out.push(
+        `<g fill='${fills[team]}' stroke='rgb(11,11,12)' stroke-width='2'>${dots.join('')}</g>`,
+      );
+    }
   }
   const svg =
     `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 ${width} ${height}' preserveAspectRatio='xMidYMid slice'>` +

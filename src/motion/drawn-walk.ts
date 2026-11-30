@@ -1,7 +1,6 @@
 import { sceneAt } from '@/config/journey.config';
 
-import { buildPlay, type Built, type Frame } from './play-engine';
-import { PLAYER_IDS, PLAYS } from './plays';
+import { createMatch, playMatch, STAND, type Match } from './scene/match';
 import {
   buildWorld,
   DEPTHS,
@@ -13,7 +12,6 @@ import {
   type Ink,
   WIDTHS,
   cameraAt,
-  crowdLights,
   groundAt,
   NEAR,
   PLACE,
@@ -80,25 +78,9 @@ const GROUNDS = Array.from({ length: STEPS + 1 }, (_, d) =>
     ),
   ),
 );
-/** The pitch's plays, from the hero's board (src/motion/plays.ts), drawn on the grass in turn. */
-const PARTS = [
-  { from: 0.6, to: 0.8, play: 'through' },
-  { from: 0.8, to: 1.001, play: 'switch' },
-];
-/** The board (480 x 420, goal on top) laid on the pitch: 32 m across, 28 m long, on the middle. */
-const boardX = (x: number) => ((x - 240) / 480) * 32;
-const boardZ = (y: number) => PLACE.halfway + ((210 - y) / 420) * 28;
-
-type Part = {
-  from: number;
-  to: number;
-  built: Built;
-  /** Each pass as points on the grass (x, z), 17 of them, and when it flies (0 to 1 of the play). */
-  passes: { points: Float32Array; begin: number; end: number }[];
-};
-
-const DASH = [6, 8];
-const SOLID: number[] = [];
+/** The crowd's sprite rows: figures 16 px apart, two frames (arms down, arms up). */
+const CROWD_W = 640;
+const CROWD_H = 40;
 
 export type DrawnWalk = { quality(): number };
 
@@ -148,31 +130,68 @@ export function startDrawnWalk(canvas: HTMLCanvasElement, signal: AbortSignal): 
   const scratch = new Float32Array(64);
   const weights = new Float32Array(3);
   const camera: Camera = { x: 0, y: 0, z: 0, tilt: 0, yaw: 0, f: 1, cx: 0, cy: 0, mirror };
-  const crowd = crowdLights();
   const point = new Float32Array(3);
-  const parts: Part[] = PARTS.map(({ from, to, play: id }) => {
-    const built = buildPlay(PLAYS.find((p) => p.id === id) ?? PLAYS[0]);
-    return {
-      from,
-      to,
-      built,
-      passes: built.passes.map((pass) => {
-        const out = new Float32Array(17 * 2);
-        for (let k = 0; k <= 16; k++) {
-          const t = k / 16;
-          const x =
-            (1 - t) ** 2 * pass.from[0] + 2 * (1 - t) * t * pass.bend[0] + t * t * pass.to[0];
-          const y =
-            (1 - t) ** 2 * pass.from[1] + 2 * (1 - t) * t * pass.bend[1] + t * t * pass.to[1];
-          out[k * 2] = boardX(x);
-          out[k * 2 + 1] = boardZ(y);
+  // The match's sprites (WEBSITE 32): a player of each team, and the crowd's row of figures, still
+  // and with arms up; made once a theme, drawn scaled
+  const sprites = [document.createElement('canvas'), document.createElement('canvas')];
+  const crowdDown = document.createElement('canvas');
+  const crowdUp = document.createElement('canvas');
+  let spriteTheme = '';
+  let match: Match | undefined;
+  const hardware = navigator.hardwareConcurrency || 4;
+  /** How many a side: 11 on a strong computer, 7 on another, 5 on a phone or once slowed down. */
+  const matchSize = (): 5 | 7 | 11 => (phone || level >= 1 ? 5 : hardware >= 8 ? 11 : 7);
+  function paintSprites() {
+    const dark = root.dataset.theme === 'dark';
+    const want = dark ? 'dark' : 'light';
+    if (spriteTheme === want) return;
+    spriteTheme = want;
+    const ink = dark ? '#0b0b0c' : '#0b0b0c';
+    const fills = ['#ff5a00', dark ? '#f6f1e8' : '#fffcf7'];
+    sprites.forEach((sprite, team) => {
+      sprite.width = sprite.height = 48;
+      const s = sprite.getContext('2d')!;
+      s.clearRect(0, 0, 48, 48);
+      s.beginPath();
+      s.arc(24, 24, 19, 0, Math.PI * 2);
+      s.fillStyle = fills[team];
+      s.fill();
+      s.lineWidth = 4;
+      s.strokeStyle = team === 0 ? ink : dark ? '#0b0b0c' : '#3a3530';
+      s.stroke();
+    });
+    const figure = dark ? 'rgba(245, 236, 217, 0.5)' : 'rgba(11, 11, 12, 0.34)';
+    for (const [row, arms] of [
+      [crowdDown, false],
+      [crowdUp, true],
+    ] as const) {
+      row.width = CROWD_W;
+      row.height = CROWD_H;
+      const c = row.getContext('2d')!;
+      c.clearRect(0, 0, CROWD_W, CROWD_H);
+      c.strokeStyle = figure;
+      c.fillStyle = figure;
+      c.lineWidth = 2;
+      c.lineCap = 'round';
+      for (let x = 8; x < CROWD_W; x += 16) {
+        const y = 22 + ((x * 7) % 5);
+        c.beginPath();
+        c.arc(x, y - 7, 4, 0, Math.PI * 2);
+        c.fill();
+        c.beginPath();
+        c.arc(x, y + 8, 7, Math.PI, 0);
+        c.stroke();
+        if (arms) {
+          c.beginPath();
+          c.moveTo(x - 6, y + 4);
+          c.lineTo(x - 8, y - 10);
+          c.moveTo(x + 6, y + 4);
+          c.lineTo(x + 8, y - 10);
+          c.stroke();
         }
-        // Each pass flies 0.2 to 1.1 s into its phase (src/motion/play-engine.ts)
-        const begin = (0.9 + pass.phase * 1.7 + 0.2) / built.duration;
-        return { points: out, begin, end: begin + 0.9 / built.duration };
-      }),
-    };
-  });
+      }
+    }
+  }
 
   /** A lamp's bloom: a soft round light, made once, drawn scaled. */
   const bloom = document.createElement('canvas');
@@ -345,7 +364,7 @@ export function startDrawnWalk(canvas: HTMLCanvasElement, signal: AbortSignal): 
       ctx.beginPath();
       if (!traceFill(cam, camera, fills[o], fills[o + 1], ctx, scratch)) continue;
       ctx.closePath();
-      ctx.fillStyle = TABLE[kind === 0 ? 'fillLight' : 'wash'][dark];
+      ctx.fillStyle = TABLE[kind === 0 ? 'fillLight' : kind === 1 ? 'wash' : 'shade'][dark];
       ctx.fill();
     }
     ctx.globalAlpha = 1;
@@ -386,124 +405,107 @@ export function startDrawnWalk(canvas: HTMLCanvasElement, signal: AbortSignal): 
     return true;
   }
 
-  /** Where a play's player or ball is at `t`, on the grass, into `point` via project. */
-  function sample(frames: Frame[], t: number) {
-    let i = 1;
-    while (i < frames.length - 1 && frames[i].offset < t) i++;
-    const a = frames[i - 1];
-    const b = frames[i];
-    const span = b.offset - a.offset;
-    const k = span > 0 ? Math.min(1, Math.max(0, (t - a.offset) / span)) : 1;
-    const e = k * k * (3 - 2 * k);
-    const x = a.point[0] + (b.point[0] - a.point[0]) * e;
-    const y = a.point[1] + (b.point[1] - a.point[1]) * e;
-    return project(boardX(x), 0, boardZ(y));
-  }
-
-  /** The play on the grass: its runs, its passes drawing in, the players and the ball. */
-  function drawPlay(progress: number, dark: number) {
-    let part: Part | undefined;
-    for (const one of parts) if (progress >= one.from && progress < one.to) part = one;
-    if (!part) return;
-    const span = part.to - part.from;
-    const t = Math.min(1, Math.max(0, (progress - part.from) / span));
-    // In and out softly at its ends
-    const fade = Math.min(1, t / 0.08, (1 - t) / 0.06 + (part.to > 1 ? 1 : 0));
-    if (fade <= 0) return;
-    const line = TABLE.line[dark];
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    // Runs: where each attacker has run so far, dashed
-    ctx.setLineDash(DASH);
-    ctx.globalAlpha = fade;
-    ctx.strokeStyle = line;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    for (const id of PLAYER_IDS) {
-      if (!id.startsWith('a')) continue;
-      const frames = part.built.players[id];
-      let down = false;
-      for (let k = 0; k <= 24; k++) {
-        const at = (t * k) / 24;
-        if (!sample(frames, at)) {
-          down = false;
-          continue;
-        }
-        if (down) ctx.lineTo(point[0], point[1]);
-        else ctx.moveTo(point[0], point[1]);
-        down = true;
-      }
-    }
-    ctx.stroke();
-    ctx.setLineDash(SOLID);
-    // Passes, drawn in as they fly
-    ctx.strokeStyle = TABLE.accent[dark];
-    ctx.lineWidth = 3.4;
-    ctx.beginPath();
-    for (const pass of part.passes) {
-      if (t <= pass.begin) continue;
-      const k = Math.min(1, (t - pass.begin) / (pass.end - pass.begin));
-      const upTo = Math.max(1, Math.round(k * 16));
-      let down = false;
-      for (let j = 0; j <= upTo; j++) {
-        if (!project(pass.points[j * 2], 0, pass.points[j * 2 + 1])) {
-          down = false;
-          continue;
-        }
-        if (down) ctx.lineTo(point[0], point[1]);
-        else ctx.moveTo(point[0], point[1]);
-        down = true;
-      }
-    }
-    ctx.stroke();
-    // Players: attackers filled, defenders a ring with a cross
-    const ground = GROUNDS[dark][STEPS];
-    for (const id of PLAYER_IDS) {
-      if (!sample(part.built.players[id], t)) continue;
-      const r = Math.max(3, (camera.f * 0.55) / point[2]);
-      const [x, y] = [point[0], point[1]];
-      ctx.beginPath();
-      ctx.arc(x, y, r, 0, Math.PI * 2);
-      if (id.startsWith('a')) {
-        ctx.fillStyle = line;
-        ctx.globalAlpha = fade;
-        ctx.fill();
-      } else {
-        ctx.fillStyle = ground;
-        ctx.fill();
-        ctx.strokeStyle = line;
-        ctx.lineWidth = 2;
-        ctx.stroke();
+  /**
+   * The match (WEBSITE 32, src/motion/scene/match.ts): two teams passing, one sprite per team
+   * (made once a theme), the ball with a short trail, the pass a thin line. Its size follows the
+   * device and the governor; below that, the formation stands still.
+   */
+  function drawMatch(now: number, dark: number, weight: number) {
+    const size = matchSize();
+    if (!match || match.size !== size) match = createMatch(size);
+    // Still at level 2 and up (and under the stills): the formation, no play
+    playMatch(match, level >= 2 ? 0 : now / 1000);
+    paintSprites();
+    ctx.globalAlpha = weight;
+    // The pass under way: a thin trail from the passer to the ball, in the passer's colour
+    if (match.passAlong < 1 && project(match.pass[0], 0, match.pass[1])) {
+      const fx = point[0];
+      const fy = point[1];
+      if (project(match.ball[0], 0, match.ball[1])) {
         ctx.beginPath();
-        const c = r * 0.38;
-        ctx.moveTo(x - c, y - c);
-        ctx.lineTo(x + c, y + c);
-        ctx.moveTo(x + c, y - c);
-        ctx.lineTo(x - c, y + c);
+        ctx.moveTo(fx, fy);
+        ctx.lineTo(point[0], point[1]);
+        ctx.strokeStyle = match.passTeam === 0 ? TABLE.accent[dark] : TABLE.line[dark];
+        ctx.lineWidth = 1.5;
+        ctx.globalAlpha = weight * 0.7;
         ctx.stroke();
+        ctx.globalAlpha = weight;
       }
     }
-    if (sample(part.built.ball, t)) {
+    // The players: each team's sprite, the nearest drawn last
+    for (let team = 0; team < 2; team++) {
+      const sprite = sprites[team];
+      const players = match.teams[team];
+      for (let i = 0; i < players.length; i += 2) {
+        if (!project(players[i], 0.9, players[i + 1])) continue;
+        const r = Math.max(3, (camera.f * 0.7) / point[2]);
+        ctx.drawImage(sprite, point[0] - r, point[1] - r, r * 2, r * 2);
+      }
+    }
+    // The ball, and its short trail
+    ctx.strokeStyle = TABLE.light[dark];
+    ctx.lineWidth = 2;
+    ctx.globalAlpha = weight * 0.5;
+    ctx.beginPath();
+    let down = false;
+    for (let k = 3; k >= 0; k--) {
+      if (!project(match.trail[k * 2], 0.2, match.trail[k * 2 + 1])) continue;
+      if (down) ctx.lineTo(point[0], point[1]);
+      else ctx.moveTo(point[0], point[1]);
+      down = true;
+    }
+    if (project(match.ball[0], 0.2, match.ball[1])) {
+      if (down) ctx.lineTo(point[0], point[1]);
+      ctx.stroke();
+      ctx.globalAlpha = weight;
       ctx.beginPath();
-      ctx.arc(point[0], point[1], Math.max(2.5, (camera.f * 0.3) / point[2]), 0, Math.PI * 2);
-      ctx.fillStyle = TABLE.accent[dark];
+      ctx.arc(point[0], point[1], Math.max(2, (camera.f * 0.3) / point[2]), 0, Math.PI * 2);
+      ctx.fillStyle = TABLE.light[dark];
       ctx.fill();
     }
     ctx.globalAlpha = 1;
   }
 
-  /** The crowd's lights, coming and going: only where the stands show. */
-  function drawCrowd(now: number, dark: number, weight: number) {
-    ctx.fillStyle = TABLE.light[dark];
+  /**
+   * The crowd behind the far goal: one sprite row of figures (a head and shoulders), and the same
+   * row with arms up, made once a theme; each tier drawn in segments, each lifted and its arms up
+   * as a wave runs along. Fewer segments and tiers on a phone.
+   */
+  function drawStand(now: number, weight: number) {
+    paintSprites();
+    const segments = phone ? 4 : 8;
+    const tiers = phone ? 2 : STAND.tiers.length;
+    const t = level >= 2 ? 0 : now / 1000;
     ctx.globalAlpha = weight;
-    ctx.beginPath();
-    for (let i = 0; i < crowd.length; i += 4) {
-      const on = Math.sin(now / 260 + crowd[i + 3]) > 0.82;
-      if (!on || !project(crowd[i], crowd[i + 1], crowd[i + 2])) continue;
-      const r = Math.max(0.8, Math.min(3, (camera.f * 0.25) / point[2]));
-      ctx.rect(point[0] - r, point[1] - r, r * 2, r * 2);
+    for (let tier = 0; tier < tiers; tier++) {
+      const [y, z] = STAND.tiers[tier];
+      for (let s = 0; s < segments; s++) {
+        const x0 = -STAND.width + (s * 2 * STAND.width) / segments;
+        const x1 = x0 + (2 * STAND.width) / segments;
+        if (!project(x0, y, z)) continue;
+        const ax = point[0];
+        const ay = point[1];
+        if (!project(x1, y, z)) continue;
+        const left = Math.min(ax, point[0]);
+        const wide = Math.abs(point[0] - ax);
+        const tall = (wide * CROWD_H) / (CROWD_W / segments);
+        // The wave: a crest running along the stand, the tiers a little apart
+        const crest = Math.sin(t * 2.6 - s * 0.9 - tier * 0.5);
+        const up = crest > 0.55;
+        const lift = Math.max(0, crest) * tall * 0.16;
+        ctx.drawImage(
+          up ? crowdUp : crowdDown,
+          (s * CROWD_W) / segments,
+          0,
+          CROWD_W / segments,
+          CROWD_H,
+          left,
+          ay - tall - lift,
+          wide,
+          tall,
+        );
+      }
     }
-    ctx.fill();
     ctx.globalAlpha = 1;
   }
 
@@ -574,8 +576,8 @@ export function startDrawnWalk(canvas: HTMLCanvasElement, signal: AbortSignal): 
       fillScene(SCENE.pitch, weights[SCENE.pitch], shade);
       if (level < 2) drawBeams(weights[SCENE.pitch], dark);
       strokeScene(SCENE.pitch, weights[SCENE.pitch], shade, 1);
-      if (level === 0) drawCrowd(now, shade, weights[SCENE.pitch]);
-      drawPlay(progress, shade);
+      if (level < 2 && camera.z > PLACE.mouth - 6) drawStand(now, weights[SCENE.pitch]);
+      if (camera.z > PLACE.mouth - 6) drawMatch(now, shade, weights[SCENE.pitch]);
     }
     ctx.restore();
     fullView();
@@ -690,7 +692,9 @@ export function startDrawnWalk(canvas: HTMLCanvasElement, signal: AbortSignal): 
     const moving = at !== target;
     const themeNow = root.dataset.theme ?? '';
     // The tunnel's lights flicker while it is on screen, at full quality
-    const alive = (level === 0 && at > 0.15 && at < 0.6) || debug !== undefined;
+    // The tunnel's lights flicker; on the pitch the match is played and the crowd waves
+    const alive =
+      (level === 0 && at > 0.15 && at < 0.6) || (level < 2 && at > 0.55) || debug !== undefined;
     if (moving || alive || dirty || themeNow !== theme) {
       const started = performance.now();
       draw(at, now);

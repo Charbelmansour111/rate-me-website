@@ -27,6 +27,8 @@ export const FILL = {
   light: 0,
   /** The pitch's mowing bands, a floodlight's beam: a breath of colour. */
   wash: 1,
+  /** A dark recess (the locker room's alcoves). */
+  shade: 2,
 } as const;
 export type Fill = (typeof FILL)[keyof typeof FILL];
 
@@ -55,6 +57,10 @@ export const INK = {
   wash: [
     [11, 11, 12, 0.035],
     [245, 236, 217, 0.035],
+  ],
+  shade: [
+    [11, 11, 12, 0.24],
+    [0, 0, 0, 0.6],
   ],
 } as const;
 export type Ink = keyof typeof INK;
@@ -165,41 +171,6 @@ const SHIRT: [number, number][] = [
   [-0.14, 0],
 ];
 
-/** Shorts, 1 wide and 1 tall, the waistband at the top (v down). */
-const SHORTS: [number, number][] = [
-  [-0.5, 0],
-  [0.5, 0],
-  [0.56, 1],
-  [0.08, 1],
-  [0, 0.42],
-  [-0.08, 1],
-  [-0.56, 1],
-];
-/** A football boot side on, 0.55 long (u along it, v up). */
-const BOOT: [number, number][] = [
-  [0, 0],
-  [0.5, 0],
-  [0.55, 0.05],
-  [0.4, 0.09],
-  [0.24, 0.12],
-  [0.16, 0.22],
-  [0.02, 0.22],
-];
-/** A water bottle, 0.07 wide and 0.21 tall, standing (v up), and its cap. */
-const BOTTLE: [number, number][] = [
-  [-0.035, 0],
-  [0.035, 0],
-  [0.035, 0.18],
-  [0.02, 0.21],
-  [-0.02, 0.21],
-  [-0.035, 0.18],
-];
-const BOTTLE_CAP: [number, number][] = [
-  [-0.017, 0.21],
-  [0.017, 0.21],
-  [0.017, 0.245],
-  [-0.017, 0.245],
-];
 /** The digits as strokes in a box 0.6 wide and 1 tall (v down): a locker's number. */
 const DIGITS: [number, number][][][] = [
   [
@@ -314,17 +285,23 @@ export function buildWorld(): World {
   const b = new Builder();
   const { roomFrom, door, mouth, goalLine, halfway, farLine } = PLACE;
 
-  // --- The locker room: 8 m wide, 3 m high, lockers down both walls, a bench down the middle ---
+  // --- The locker room (WEBSITE 32): a dressing room read at a glance, one point of perspective
+  // down a symmetrical room to the tunnel's door. Down both walls, dark alcoves each with one shirt
+  // and its number (no name, no badge); a low bench along the foot of each wall; an orange light
+  // strip framing the ceiling down the room; a clean floor, a centre circle, the strips' reflections
   b.scene = SCENE.locker;
-  const W = 4;
-  const H = 3;
+  // Long and narrow: a corridor, its alcoves receding to the door
+  const W = 3.2;
+  const H = 3.2;
+  const far = roomFrom - 12;
+  // The room's edges: floor and ceiling down both walls
   for (const s of [-1, 1]) {
     b.line(STYLE.line, [
-      [s * W, 0, roomFrom - 4],
+      [s * W, 0, far],
       [s * W, 0, door],
     ]);
     b.line(STYLE.line, [
-      [s * W, H, roomFrom - 4],
+      [s * W, H, far],
       [s * W, H, door],
     ]);
   }
@@ -351,8 +328,28 @@ export function buildWorld(): World {
     [dw, dh, door],
     [dw, 0, door],
   ]);
-  // The floor's tiles
-  for (let z = roomFrom - 3; z < door; z += 1.5) {
+  // The ceiling's light: an orange strip round its edge and across it every few metres, so it
+  // reads as frames receding down the room
+  const inset = 0.45;
+  for (const s of [-1, 1]) {
+    b.line(STYLE.accent, [
+      [s * (W - inset), H - 0.02, far],
+      [s * (W - inset), H - 0.02, door - 0.2],
+    ]);
+  }
+  for (let z = far + 1.2; z < door - 1.2; z += 1.6) {
+    b.line(STYLE.accent, [
+      [-(W - inset), H - 0.02, z],
+      [W - inset, H - 0.02, z],
+    ]);
+  }
+  b.line(STYLE.accent, [
+    [-(W - inset), H - 0.02, door - 0.2],
+    [W - inset, H - 0.02, door - 0.2],
+  ]);
+  // The floor: clean lines into the depth and its joints across, a centre circle (no mark in
+  // it), the strips mirrored
+  for (let z = far + 0.8; z < door; z += 1.6) {
     b.line(
       STYLE.faint,
       [
@@ -366,400 +363,125 @@ export function buildWorld(): World {
     b.line(
       STYLE.faint,
       [
-        [x, 0, roomFrom - 4],
+        [x, 0, far],
         [x, 0, door],
       ],
       { detail: true },
     );
   }
-  // The ceiling's tiles: the room has a lid, not a void
-  for (let z = roomFrom - 3; z < door; z += 1.5) {
-    b.line(
-      STYLE.faint,
-      [
-        [-W, H, z],
-        [W, H, z],
-      ],
-      { detail: true },
-    );
-  }
-  for (const x of [-2.6, 0, 2.6]) {
-    b.line(
-      STYLE.faint,
-      [
-        [x, H, roomFrom - 4],
-        [x, H, door],
-      ],
-      { detail: true },
-    );
-  }
-  // The lockers: a row down each wall, 0.75 m each, tall doors with vent slots, a handle and a
-  // number plate (numbers only); a few open with a kit inside; boots on top of some
-  const front = 3.45;
-  const lw = 0.75;
-  const bottom = 0.25;
-  const top = 2.25;
-  const cap = 2.45;
-  const open: Record<number, number[]> = { [-1]: [12, 16], [1]: [10, 15] };
-  const booted: Record<number, number[]> = { [-1]: [9, 13, 17], [1]: [8, 12, 17] };
+  b.line(STYLE.line, groundArc(0, 1, 1.3, 0, Math.PI * 2, 40));
+  b.line(STYLE.faint, groundArc(0, 1, 0.12, 0, Math.PI * 2, 10));
   for (const s of [-1, 1]) {
-    const x = s * front;
-    const from = roomFrom - 3.5;
-    const to = door - 0.6;
-    // On this wall's plane: u along the wall as one reads it from the room, v down
-    const onWall =
-      (z: number, y: number) =>
-      (u: number, v: number): V3 => [x - s * 0.005, y - v, z - s * u];
-    b.line(STYLE.line, [
-      [x, bottom, from],
-      [x, bottom, to],
-    ]);
-    b.line(STYLE.line, [
-      [x, top, from],
-      [x, top, to],
-    ]);
-    // The lockers' top: a shelf meeting the wall
-    b.line(STYLE.line, [
-      [x, cap, from],
-      [x, cap, to],
-    ]);
     b.line(
       STYLE.faint,
       [
-        [s * W, cap + 0.02, from],
-        [s * W, cap + 0.02, to],
+        [s * (W - inset), 0, far],
+        [s * (W - inset), 0, door - 0.2],
       ],
       { detail: true },
     );
-    b.line(STYLE.line, [
-      [x, bottom, to],
-      [x, cap, to],
-      [s * W, cap, to],
-    ]);
-    for (let i = 0; from + i * lw < to - 0.01; i++) {
-      const z0 = from + i * lw;
-      const z1 = Math.min(to, z0 + lw);
+  }
+  // The alcoves: a dark recess every 1.4 m, a shirt hanging in each, its number on it
+  const cell = 1.4;
+  const gap = 0.24;
+  const low = 0.62;
+  const high = 2.72;
+  const deep = 0.42;
+  const numbers = [7, 10, 4, 9, 6, 11, 2, 8, 5, 3, 1, 14, 17, 21, 23];
+  let n = 0;
+  for (const s of [-1, 1]) {
+    const x = s * W;
+    const back = s * (W + deep);
+    for (let z0 = far + 0.3; z0 + cell - gap <= door - 0.3; z0 += cell) {
+      const z1 = z0 + cell - gap;
       const mid = (z0 + z1) / 2;
-      b.line(STYLE.line, [
-        [x, bottom, z0],
-        [x, cap, z0],
-      ]);
       b.group();
-      if (open[s].includes(i)) {
-        // The door swung into the room, on its hinge at its near edge
-        const a = 1.15;
-        const ox = x - s * Math.sin(a) * lw;
-        const oz = z0 + Math.cos(a) * lw;
-        b.line(
-          STYLE.line,
-          [
-            [x, bottom + 0.02, z0],
-            [ox, bottom + 0.02, oz],
-            [ox, top - 0.02, oz],
-            [x, top - 0.02, z0],
-          ],
-          { closed: true },
-        );
-        // A kit on its hook at the back of the locker: the shirt, the shorts under it
-        const back = s * (W - 0.05);
-        b.line(
-          i % 2 ? STYLE.line : STYLE.accent,
-          placed(SHIRT, (u, v) => [back, 2.05 - v * 0.62, mid + u * 0.5]),
-        );
-        b.line(
-          STYLE.line,
-          placed(SHORTS, (u, v) => [back, 1.32 - v * 0.38, mid + u * 0.4]),
-          { closed: true },
-        );
+      // Its dark back, then its mouth in the wall and the depth between them
+      b.fill(FILL.shade, [
+        [back, low, z0],
+        [back, low, z1],
+        [back, high, z1],
+        [back, high, z0],
+      ]);
+      b.line(
+        STYLE.line,
+        [
+          [x, low, z0],
+          [x, low, z1],
+          [x, high, z1],
+          [x, high, z0],
+        ],
+        { closed: true },
+      );
+      for (const [y, z] of [
+        [low, z0],
+        [high, z0],
+        [low, z1],
+        [high, z1],
+      ]) {
         b.line(
           STYLE.faint,
           [
-            [back, 2.05, mid],
-            [back, 2.2, mid],
+            [x, y, z],
+            [back, y, z],
           ],
           { detail: true },
         );
-      } else {
-        // Four vent slots, a handle, a number plate with its number
-        for (const v of [2.0, 2.06, 2.12, 2.18]) {
-          b.line(
-            STYLE.faint,
-            [
-              [x, v, z0 + 0.2],
-              [x, v, z1 - 0.2],
-            ],
-            { detail: true },
-          );
-        }
-        const free = s < 0 ? z0 + 0.1 : z1 - 0.1;
-        b.line(
-          STYLE.line,
-          [
-            [x, 1.1, free],
-            [x, 1.32, free],
-          ],
-          { detail: true },
-        );
-        const plate = onWall(mid, 1.86);
-        // Beside an open locker its door would stand in front of the plate: none there
-        const nextOpen = open[s].includes(i + 1) || open[s].includes(i - 1);
-        if (!nextOpen) {
-          b.line(
-            STYLE.faint,
-            [plate(-0.09, -0.05), plate(0.09, -0.05), plate(0.09, 0.05), plate(-0.09, 0.05)],
-            { closed: true, detail: true },
-          );
-        }
-        const number = nextOpen ? '' : String(i * 2 + (s < 0 ? 1 : 2));
-        number.split('').forEach((digit, k) => {
-          const at = (k - (number.length - 1) / 2) * 0.05;
-          for (const stroke of DIGITS[Number(digit)]) {
-            b.line(
-              STYLE.line,
-              stroke.map(([u, v]) => plate(at + (u - 0.3) * 0.055, (v - 0.5) * 0.065)),
-              { detail: true },
-            );
-          }
-        });
       }
-      // A pair of boots on the shelf above
-      if (booted[s].includes(i)) {
-        for (const shift of [-0.13, 0.11]) {
-          b.line(
-            STYLE.line,
-            placed(BOOT, (u, v) => [x + s * 0.12, cap + v * 0.6, mid + s * (shift + u * 0.5)]),
-            { closed: true, detail: true },
-          );
-        }
-      }
-      b.ungroup();
-    }
-  }
-  // Under the ceiling's light strips, their reflections in the floor: a long faint streak each
-  for (const x of [-1.6, 1.6]) {
-    for (let z = roomFrom - 3; z < door - 1; z += 3) {
+      // The shirt on its hanger, and its number in orange
+      const hang = s * (W + deep - 0.06);
+      const top = 2.42;
+      b.line(
+        STYLE.line,
+        placed(SHIRT, (u, v) => [hang, top - v * 0.95, mid - s * u * 0.85]),
+      );
       b.line(
         STYLE.faint,
         [
-          [x, 0, z + 0.3],
-          [x, 0, z + 1.9],
+          [hang, top, mid],
+          [hang, top + 0.16, mid],
         ],
         { detail: true },
       );
+      const number = String(numbers[n++ % numbers.length]);
+      number.split('').forEach((digit, k) => {
+        const at = (k - (number.length - 1) / 2) * 0.17;
+        for (const stroke of DIGITS[Number(digit)]) {
+          b.line(
+            STYLE.accent,
+            stroke.map(([u, v]) => [
+              hang,
+              top - 0.44 - (v - 0.5) * 0.3,
+              mid - s * (at + (u - 0.3) * 0.22),
+            ]),
+          );
+        }
+      });
+      b.ungroup();
     }
-  }
-  // The wooden bench down the middle, into the depth: its planks, its legs
-  const bw = 0.32;
-  const seat = 0.45;
-  const b0 = roomFrom - 1;
-  const b1 = door - 2.4;
-  b.line(
-    STYLE.line,
-    [
-      [-bw, seat, b0],
-      [bw, seat, b0],
-      [bw, seat, b1],
-      [-bw, seat, b1],
-    ],
-    { closed: true },
-  );
-  for (const x of [-0.11, 0.11]) {
+    // The low bench along the wall's foot: its seat and front, its legs
+    const seatX = s * (W - 0.5);
+    const seat = 0.44;
+    b.line(STYLE.line, [
+      [seatX, seat, far],
+      [seatX, seat, door - 0.3],
+      [x, seat, door - 0.3],
+    ]);
     b.line(
       STYLE.faint,
       [
-        [x, seat, b0],
-        [x, seat, b1],
+        [seatX, seat - 0.08, far],
+        [seatX, seat - 0.08, door - 0.3],
       ],
       { detail: true },
     );
-  }
-  b.line(STYLE.line, [
-    [-bw, seat - 0.07, b1],
-    [bw, seat - 0.07, b1],
-  ]);
-  for (let z = b0 + 0.3; z < b1; z += 2.2) {
-    for (const x of [-bw + 0.06, bw - 0.06]) {
+    for (let z = far + 0.8; z < door - 0.3; z += 2.1) {
       b.line(STYLE.line, [
-        [x, seat - 0.06, z],
-        [x, 0, z],
+        [seatX + s * 0.06, seat - 0.08, z],
+        [seatX + s * 0.06, 0, z],
       ]);
     }
   }
-  // Under it, and round it: boots, water bottles, a bag of balls, cones (all facing the room)
-  const facing =
-    (cx: number, cy: number, cz: number, scale: number) =>
-    (u: number, v: number): V3 => [cx + u * scale, cy + v * scale, cz];
-  for (const [cx, cz] of [
-    [-0.12, 1.2],
-    [0.1, 3.6],
-  ]) {
-    b.group();
-    for (const shift of [-0.14, 0.12]) {
-      b.line(STYLE.line, placed(BOOT, facing(cx + shift, 0, cz, 0.5)), { closed: true });
-    }
-    b.ungroup();
-  }
-  for (const [cx, cz] of [
-    [0.55, 0.4],
-    [0.68, 0.6],
-    [-0.6, 4.4],
-  ]) {
-    b.group();
-    b.line(STYLE.line, placed(BOTTLE, facing(cx, 0, cz, 1)), { closed: true });
-    b.line(STYLE.accent, placed(BOTTLE_CAP, facing(cx, 0, cz, 1)), { closed: true });
-    b.ungroup();
-  }
-  {
-    // The ball bag at the bench's far end: a net round three balls, its drawstring
-    const at = facing(1.05, 0, b1 + 0.3, 1);
-    b.group();
-    b.line(
-      STYLE.line,
-      Array.from({ length: 25 }, (_, k) => {
-        const t = (k / 24) * Math.PI * 2;
-        return at(Math.cos(t) * 0.34, 0.36 + Math.sin(t) * 0.36);
-      }),
-    );
-    for (const [u, v] of [
-      [-0.13, 0.2],
-      [0.13, 0.22],
-      [0, 0.45],
-    ]) {
-      b.line(
-        STYLE.faint,
-        Array.from({ length: 13 }, (_, k) => {
-          const t = (k / 12) * Math.PI * 2;
-          return at(u + Math.cos(t) * 0.12, v + Math.sin(t) * 0.12);
-        }),
-        { detail: true },
-      );
-    }
-    // The net: rows across, each as wide as the bag at its height
-    for (const v of [0.14, 0.36, 0.58]) {
-      const half = Math.sqrt(Math.max(0, 0.36 ** 2 - (v - 0.36) ** 2)) * 0.94;
-      b.line(STYLE.faint, [at(-half, v), at(half, v)], { detail: true });
-    }
-    b.line(STYLE.accent, [at(-0.08, 0.72), at(0, 0.86), at(0.08, 0.72)]);
-    b.ungroup();
-  }
-  for (const [cx, cz] of [
-    [-1.7, 2.2],
-    [-1.4, 4.6],
-    [2.1, 3.2],
-  ]) {
-    const at = facing(cx, 0, cz, 1);
-    b.group();
-    b.line(STYLE.accent, [at(-0.13, 0.03), at(-0.03, 0.32), at(0.03, 0.32), at(0.13, 0.03)]);
-    b.line(STYLE.accent, [at(-0.17, 0), at(0.17, 0)]);
-    b.ungroup();
-  }
-  // The ceiling's light strips
-  for (const x of [-1.6, 1.6]) {
-    for (let z = roomFrom - 3; z < door - 1; z += 3) {
-      b.fill(FILL.light, [
-        [x - 0.18, H - 0.01, z],
-        [x + 0.18, H - 0.01, z],
-        [x + 0.18, H - 0.01, z + 2.2],
-        [x - 0.18, H - 0.01, z + 2.2],
-      ]);
-      b.line(STYLE.light, [
-        [x, H - 0.02, z + 0.1],
-        [x, H - 0.02, z + 2.1],
-      ]);
-    }
-  }
-  // The tactics board on the end wall, left of the door: a pitch, a formation (4-3-3), two runs
-  const bz = door - 0.02;
-  const bx0 = -3.55;
-  const bx1 = -1.45;
-  const by0 = 1.05;
-  const by1 = 2.35;
-  const onBoard = (u: number, v: number): V3 => [bx0 + u * (bx1 - bx0), by1 - v * (by1 - by0), bz];
-  const box = (u0: number, v0: number, u1: number, v1: number) =>
-    [onBoard(u0, v0), onBoard(u1, v0), onBoard(u1, v1), onBoard(u0, v1)] as V3[];
-  const ring = (u: number, v: number, r: number, steps = 14) =>
-    Array.from({ length: steps + 1 }, (_, i) => {
-      const t = (i / steps) * Math.PI * 2;
-      return onBoard(u + Math.cos(t) * r * 0.62, v + Math.sin(t) * r);
-    });
-  b.group();
-  b.line(STYLE.line, box(0, 0, 1, 1), { closed: true });
-  b.line(STYLE.faint, box(0.06, 0.08, 0.94, 0.92), { closed: true });
-  b.line(STYLE.faint, [onBoard(0.06, 0.5), onBoard(0.94, 0.5)]);
-  b.line(STYLE.faint, box(0.32, 0.08, 0.68, 0.22));
-  b.line(STYLE.faint, box(0.32, 0.92, 0.68, 0.78));
-  b.line(STYLE.faint, ring(0.5, 0.5, 0.09, 20));
-  b.ungroup();
-  b.group();
-  for (const [u, v] of [
-    [0.5, 0.86],
-    [0.2, 0.72],
-    [0.4, 0.74],
-    [0.6, 0.74],
-    [0.8, 0.72],
-    [0.3, 0.6],
-    [0.5, 0.56],
-    [0.7, 0.6],
-    [0.22, 0.38],
-    [0.5, 0.32],
-    [0.78, 0.38],
-  ]) {
-    b.line(STYLE.line, ring(u, v, 0.032, 10));
-  }
-  b.ungroup();
-  b.group();
-  b.line(STYLE.accent, [onBoard(0.22, 0.34), onBoard(0.3, 0.2), onBoard(0.42, 0.14)]);
-  b.line(STYLE.accent, [onBoard(0.37, 0.12), onBoard(0.42, 0.14), onBoard(0.39, 0.19)]);
-  b.line(STYLE.accent, [onBoard(0.78, 0.34), onBoard(0.66, 0.22)]);
-  b.line(STYLE.accent, [onBoard(0.66, 0.27), onBoard(0.66, 0.22), onBoard(0.71, 0.22)]);
-  b.ungroup();
-  {
-    // Over the door, a clock
-    const c = (u: number, v: number): V3 => [u, 2.66 + v, bz];
-    b.group();
-    b.line(
-      STYLE.line,
-      Array.from({ length: 29 }, (_, k) => {
-        const t = (k / 28) * Math.PI * 2;
-        return c(Math.cos(t) * 0.17, Math.sin(t) * 0.17);
-      }),
-    );
-    for (let k = 0; k < 12; k++) {
-      const t = (k / 12) * Math.PI * 2;
-      b.line(
-        STYLE.faint,
-        [c(Math.cos(t) * 0.13, Math.sin(t) * 0.13), c(Math.cos(t) * 0.155, Math.sin(t) * 0.155)],
-        { detail: true },
-      );
-    }
-    b.line(STYLE.line, [c(0, 0.1), c(0, 0), c(0.07, -0.04)]);
-    b.ungroup();
-  }
-  // Right of the door: three plain shirts on a rail of hooks
-  b.group();
-  for (const [cx, style] of [
-    [1.6, STYLE.line],
-    [2.45, STYLE.accent],
-    [3.3, STYLE.line],
-  ] as const) {
-    b.line(
-      style,
-      placed(SHIRT, (u, v) => [cx + u * 0.72, 2.3 - v * 0.82, bz]),
-    );
-    b.line(
-      STYLE.faint,
-      [
-        [cx, 2.3, bz],
-        [cx, 2.45, bz],
-      ],
-      { detail: true },
-    );
-  }
-  b.line(STYLE.line, [
-    [1.15, 2.45, bz],
-    [3.75, 2.45, bz],
-  ]);
-  b.ungroup();
 
   // --- The tunnel: 3.6 m wide, its top corners cut, rings every 2.5 m, lights streaking past ---
   b.scene = SCENE.tunnel;
@@ -1060,8 +782,8 @@ export type Camera = {
  * goal, and on over the box toward the centre circle for the rest of the page.
  */
 const KEYS: { at: number; pose: [number, number, number, number, number] }[] = [
-  { at: 0, pose: [0, 1.6, -2.6, 0, 0] },
-  { at: 0.12, pose: [0, 1.6, 4.2, 0.0, 0] },
+  { at: 0, pose: [0, 1.6, -10, 0, 0] },
+  { at: 0.12, pose: [0, 1.6, 2.5, 0.0, 0] },
   { at: 0.2, pose: [0, 1.55, 10.5, 0, 0] },
   { at: 0.5, pose: [0, 1.55, 37, 0, 0] },
   { at: 0.56, pose: [0, 3.2, 43.5, 0.1, 0] },
