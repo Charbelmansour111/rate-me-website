@@ -45,7 +45,6 @@ export function BrushStrokes() {
                 d={d}
                 stroke={ridge}
                 strokeWidth={width * 0.12}
-                strokeOpacity={0.7}
                 transform={`translate(0 ${RIDGES[i] * width})`}
                 pathLength={1}
                 data-brush-stroke

@@ -12,10 +12,10 @@
   --band-cream: #f6f1e8;
   --band-scale: 1;
 }
-/* Solid paint, as on the tactics panel (WEBSITE 33): the ridges a little lighter, never a tint */
+/* Solid paint, as on the tactics panel (WEBSITE 33, 35): a cream band is one flat cream, never a\n   tint toward white; only the orange shows its roller's ridges */
 :root,
 .panel {
-  --band-cream-ridge: color-mix(in srgb, var(--band-cream) 70%, #ffffff);
+  --band-cream-ridge: var(--band-cream);
 }
 @media (max-width: 47.99rem) {
   :root {
@@ -128,7 +128,6 @@
    box is 1.6 thicknesses tall, 100 units) */
 .drawn-band .band-ridge {
   stroke-width: calc(var(--thick) * 0.12);
-  stroke-opacity: 0.7;
 }
 .band-ridge-a {
   stroke: var(--ridge-1) !important;
