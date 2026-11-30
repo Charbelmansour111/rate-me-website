@@ -363,6 +363,85 @@ test('faq: an accordion of buttons, by mouse and by keyboard', async ({ page }) 
   await expect(faq.getByRole('link', { name: 'Read the privacy policy' })).toBeVisible();
 });
 
+test('the end of the page: Community, Pre-register, Questions, then the footer (WEBSITE 35)', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const order = await page.evaluate(() =>
+    [...document.querySelectorAll('main section[id]')].map((s) => s.id),
+  );
+  expect(order.slice(-3)).toEqual(['community', 'pre-register', 'faq']);
+  // The questions say where the form is: above them now
+  await expect(page.locator('#faq')).toContainText('Pre-register above');
+  await expect(page.locator('#faq')).not.toContainText('Pre-register below');
+  // The links still reach both
+  for (const id of ['pre-register', 'faq']) {
+    await expect(page.locator(`footer a[href$="#${id}"]`)).toHaveCount(1);
+    await expect(page.locator(`#${id}`)).toHaveCount(1);
+  }
+});
+
+for (const [path, mark, tag] of [
+  ['/', '?', 'Free for players'],
+  ['/ar', '؟', 'مجاني للاعبين'],
+] as const) {
+  test(`${path}: the FAQ's board shows the open question, and says what it shows (WEBSITE 35)`, async ({
+    page,
+  }) => {
+    test.skip(path === '/ar' && !ARABIC_ENABLED);
+    await page.goto(path);
+    const faq = page.locator('#faq');
+    const board = faq.locator('[data-faq-board]');
+    const caption = faq.locator('[data-faq-caption]');
+    await expect(board).toBeVisible();
+    await expect(caption).toHaveAttribute('aria-live', 'polite');
+    // Nothing open: the "?"
+    await expect(board.locator('[data-art="none"] text')).toHaveText(mark);
+    await expect
+      .poll(() => board.locator('[data-art="none"]').evaluate((el) => getComputedStyle(el).opacity))
+      .toBe('1');
+    // A question opens: its drawing, and the caption in words; the board keeps its size
+    const size = await board.boundingBox();
+    const questions = faq.getByRole('button');
+    await questions.nth(1).click();
+    await expect(board).toHaveAttribute('data-show', '1');
+    await expect(caption).toHaveText(tag);
+    await expect(board.locator('[data-art="1"] text')).toHaveText(tag);
+    await expect
+      .poll(() => board.locator('[data-art="1"]').evaluate((el) => getComputedStyle(el).opacity))
+      .toBe('1');
+    await expect
+      .poll(() => board.locator('[data-art="none"]').evaluate((el) => getComputedStyle(el).opacity))
+      .toBe('0');
+    const now = await board.boundingBox();
+    expect([now?.width, now?.height]).toEqual([size?.width, size?.height]);
+    // The last one opened leads; closing it goes back to the one still open, then to the "?"
+    await questions.nth(4).click();
+    await expect(board).toHaveAttribute('data-show', '4');
+    await questions.nth(4).click();
+    await expect(board).toHaveAttribute('data-show', '1');
+    await questions.nth(1).click();
+    await expect(board).toHaveAttribute('data-show', '');
+    await expect(caption).toHaveText('');
+    // Focus stays where it was: no trap, nothing moves it
+    await expect(questions.nth(1)).toBeFocused();
+    // Every question has a drawing of its own
+    await expect(board.locator('[data-art]')).toHaveCount(9);
+  });
+}
+
+test('reduced motion: the FAQ board swaps at once (WEBSITE 35)', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  const art = page.locator('#faq [data-art="2"]');
+  expect(
+    parseFloat(await art.evaluate((el) => getComputedStyle(el).transitionDuration)),
+  ).toBeLessThanOrEqual(0.01);
+  await page.locator('#faq').getByRole('button').nth(2).click();
+  await expect(page.locator('#faq [data-faq-board]')).toHaveAttribute('data-show', '2');
+  expect(await art.evaluate((el) => getComputedStyle(el).opacity)).toBe('1');
+});
+
 test('the main button leads to the form', async ({ page }) => {
   await page.goto('/');
   await page.locator('main').getByRole('link', { name: 'Pre-register' }).first().click();
