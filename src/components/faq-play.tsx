@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { frozen } from '@/lib/frozen';
 
 /**
  * The FAQ's board (WEBSITE 20, 35): a stadium scoreboard, its lamps lit, and on its screen a "?"
@@ -40,7 +41,7 @@ export function FaqPlay({ mark, tag, rtl }: { mark: string; tag: string; rtl: bo
     </g>
   );
 
-  return (
+  return frozen(
     <svg
       viewBox="0 0 360 400"
       className="faq-play faq-board"
@@ -264,6 +265,6 @@ export function FaqPlay({ mark, tag, rtl }: { mark: string; tag: string; rtl: bo
           <circle cx="202" cy="137" r="4" className="faq-art-fill" />
         </>,
       )}
-    </svg>
+    </svg>,
   );
 }

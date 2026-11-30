@@ -1,4 +1,5 @@
 import type { FeatureId } from '@/config/features.config';
+import { frozen } from '@/lib/frozen';
 
 /** Line icons drawn for this site on a 48 grid, in the same stroke as the pitch markings. */
 const paths: Record<FeatureId, string> = {
@@ -18,18 +19,20 @@ const paths: Record<FeatureId, string> = {
 export function FeatureIcon({ id }: { id: FeatureId }) {
   return (
     <span data-pop className="grid size-14 place-items-center rounded-full bg-tint">
-      <svg
-        viewBox="0 0 48 48"
-        className="size-8 text-accent"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="3"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden="true"
-      >
-        <path d={paths[id]} />
-      </svg>
+      {frozen(
+        <svg
+          viewBox="0 0 48 48"
+          className="size-8 text-accent"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="3"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <path d={paths[id]} />
+        </svg>,
+      )}
     </span>
   );
 }

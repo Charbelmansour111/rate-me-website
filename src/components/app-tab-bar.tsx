@@ -1,3 +1,5 @@
+import { frozen } from '@/lib/frozen';
+
 /**
  * The app's bottom tab bar, rebuilt in HTML and SVG from the app's own code (rate-me:
  * src/features/navigation/tab-config.ts and tab-bar.tsx, the committed white bar): the same tabs in
@@ -83,27 +85,29 @@ export function AppTabBar({
         const on = tab === active;
         return (
           <span key={tab} className="app-tab" data-on={on || undefined}>
-            <svg viewBox="0 0 512 512">
-              {on ? (
-                <path d={FILLED[tab]} fill="currentColor" />
-              ) : (
-                <>
-                  {tab === 'profile' ? (
-                    <path d={OUTLINE[tab]} fill="currentColor" />
-                  ) : (
-                    <path
-                      d={OUTLINE[tab]}
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="32"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  )}
-                  {tab === 'calendar' && <path d={CALENDAR_DOTS} fill="currentColor" />}
-                </>
-              )}
-            </svg>
+            {frozen(
+              <svg viewBox="0 0 512 512">
+                {on ? (
+                  <path d={FILLED[tab]} fill="currentColor" />
+                ) : (
+                  <>
+                    {tab === 'profile' ? (
+                      <path d={OUTLINE[tab]} fill="currentColor" />
+                    ) : (
+                      <path
+                        d={OUTLINE[tab]}
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="32"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    )}
+                    {tab === 'calendar' && <path d={CALENDAR_DOTS} fill="currentColor" />}
+                  </>
+                )}
+              </svg>,
+            )}
             <span>{LABELS[lang][tab]}</span>
           </span>
         );

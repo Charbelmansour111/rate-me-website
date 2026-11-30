@@ -20,6 +20,7 @@ import { BrushStrokes } from './brush-strokes';
 import { DrawnLine } from './drawn-line';
 import { PanelLines } from './pitch-lines';
 import { TacticsRoles } from './tactics-roles';
+import { frozen } from '@/lib/frozen';
 
 /**
  * "Tactics that move". The server renders the finished frame with every label; src/motion plays it.
@@ -100,156 +101,161 @@ export function TacticsSection({ locale }: { locale: Locale }) {
             </div>
             <div data-stage className="tactics-board relative mx-auto w-full max-w-[46rem]">
               <p className="sr-only">{t.tactics.description}</p>
-              <svg
-                viewBox="0 0 480 420"
-                className="block h-auto max-h-[62vh] w-full"
-                fill="none"
-                aria-hidden="true"
-              >
-                {/* Mowing stripes, barely there */}
-                <g fill="var(--soft)">
-                  {[0, 2, 4, 6].map((i) => (
-                    <rect key={i} x="14" y={30 + i * 47} width="452" height="47" />
-                  ))}
-                </g>
-                <g stroke="var(--chalk)" strokeWidth="2">
-                  <path d="M14 30H466V406H14Z M120 30V126H360V30 M184 30V66H296V30" />
-                  <path d="M14 44A14 14 0 0 0 28 30 M452 30A14 14 0 0 0 466 44" />
-                </g>
-                <g stroke="var(--accent)" strokeWidth="2">
-                  <path d="M194 126A52 52 0 0 0 286 126 M184 406A56 56 0 0 1 296 406" />
-                </g>
-                <path d="M204 30V12H276V30" stroke="var(--text)" strokeWidth="4" />
-
-                <g
-                  className="tactics-cover"
-                  stroke="var(--muted)"
-                  strokeWidth="2"
-                  strokeDasharray="5 6"
+              {frozen(
+                <svg
+                  viewBox="0 0 480 420"
+                  className="block h-auto max-h-[62vh] w-full"
+                  fill="none"
+                  aria-hidden="true"
                 >
-                  <path d={`M${xy(DEFENDERS[0].at)}L${xy(DEFENDERS[1].at)}`} />
-                </g>
+                  {/* Mowing stripes, barely there */}
+                  <g fill="var(--soft)">
+                    {[0, 2, 4, 6].map((i) => (
+                      <rect key={i} x="14" y={30 + i * 47} width="452" height="47" />
+                    ))}
+                  </g>
+                  <g stroke="var(--chalk)" strokeWidth="2">
+                    <path d="M14 30H466V406H14Z M120 30V126H360V30 M184 30V66H296V30" />
+                    <path d="M14 44A14 14 0 0 0 28 30 M452 30A14 14 0 0 0 466 44" />
+                  </g>
+                  <g stroke="var(--accent)" strokeWidth="2">
+                    <path d="M194 126A52 52 0 0 0 286 126 M184 406A56 56 0 0 1 296 406" />
+                  </g>
+                  <path d="M204 30V12H276V30" stroke="var(--text)" strokeWidth="4" />
 
-                {/* Shown by a role tried under the board: who marks whom, the lane that is cut */}
-                <g className="tactics-role-lines" strokeWidth="2.5" strokeLinecap="round">
-                  {ROLE_SHAPES.mark.map((at, i) => (
-                    <path
-                      key={i}
-                      data-show="mark"
-                      d={`M${xy(at)}L${xy(MARKED[i])}`}
-                      stroke="var(--accent)"
-                      strokeDasharray="4 5"
-                    />
-                  ))}
-                  {ROLE_SHAPES.zone.map((at, i) => (
-                    <circle
-                      key={`zone-${i}`}
-                      data-show="zone"
-                      cx={mirror(at, rtl)[0]}
-                      cy={mirror(at, rtl)[1]}
-                      r="46"
-                      fill="none"
-                      stroke="var(--accent)"
-                      strokeDasharray="4 6"
-                    />
-                  ))}
-                  <path
-                    data-show="intercept"
-                    d={`M${xy(PASSES[0].from)}Q${xy(PASSES[0].bend)} ${xy(PASSES[0].to)}`}
+                  <g
+                    className="tactics-cover"
                     stroke="var(--muted)"
+                    strokeWidth="2"
                     strokeDasharray="5 6"
-                  />
-                  <path
-                    data-show="intercept"
-                    d={`M${xy([108, 352])}L${xy([136, 324])}`}
-                    stroke="var(--accent)"
-                    strokeWidth="4"
-                  />
-                </g>
+                  >
+                    <path d={`M${xy(DEFENDERS[0].at)}L${xy(DEFENDERS[1].at)}`} />
+                  </g>
 
-                {PASSES.map((pass) => (
-                  <path
-                    key={xy(pass.from)}
-                    data-trail
-                    className="tactics-trail"
-                    d={`M${xy(pass.from)}Q${xy(pass.bend)} ${xy(pass.to)}`}
-                    pathLength={1}
-                    stroke="var(--accent)"
-                    strokeWidth="3"
-                  />
-                ))}
-                {PASSES.map((pass) => (
-                  <path
-                    key={xy(pass.to)}
-                    data-arrow
-                    className="tactics-arrow"
-                    d={arrowHead(pass, rtl)}
-                    pathLength={1}
-                    stroke="var(--accent)"
-                    strokeWidth="3"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                ))}
-
-                {DEFENDERS.map((player, i) => (
-                  <g key={player.role} data-defender style={{ transform: place(player.at) }}>
-                    <g className="tactics-drift" style={drift(player.from, i)}>
-                      <Shadow />
-                      <circle
-                        className="tactics-ring"
-                        r="17"
+                  {/* Shown by a role tried under the board: who marks whom, the lane that is cut */}
+                  <g className="tactics-role-lines" strokeWidth="2.5" strokeLinecap="round">
+                    {ROLE_SHAPES.mark.map((at, i) => (
+                      <path
+                        key={i}
+                        data-show="mark"
+                        d={`M${xy(at)}L${xy(MARKED[i])}`}
                         stroke="var(--accent)"
-                        strokeWidth="3"
-                        style={{ '--order': i } as CSSProperties}
+                        strokeDasharray="4 5"
                       />
-                      <circle r="16" fill="var(--page)" stroke="var(--text)" strokeWidth="3" />
-                      <path d="M-5 -5L5 5M5 -5L-5 5" stroke="var(--text)" strokeWidth="3" />
-                      <RoleBadge role={player.role} order={i} rtl={rtl} />
-                    </g>
-                  </g>
-                ))}
-
-                {ATTACKERS.map((player, i) => (
-                  <g key={player.label} data-attacker style={{ transform: place(player.at) }}>
-                    <g className="tactics-drift" style={drift(player.from, i + 3)}>
-                      <Shadow />
-                      <circle r="17" fill="var(--text)" />
-                      <text
-                        y="5.5"
-                        textAnchor="middle"
-                        fill="var(--page)"
-                        fontSize="16"
-                        fontWeight="600"
-                      >
-                        {player.label}
-                      </text>
-                      {player.role && <RoleBadge role={player.role} order={i + 3} rtl={rtl} />}
-                    </g>
-                  </g>
-                ))}
-
-                <g className="tactics-ball">
-                  <g data-ball style={{ transform: place(ATTACKERS[0].at) }}>
-                    {/* At the player's feet, not on the number */}
-                    <g transform={`translate(${rtl ? -16 : 16} 14)`}>
+                    ))}
+                    {ROLE_SHAPES.zone.map((at, i) => (
                       <circle
-                        className="tactics-pulse"
-                        r="9"
+                        key={`zone-${i}`}
+                        data-show="zone"
+                        cx={mirror(at, rtl)[0]}
+                        cy={mirror(at, rtl)[1]}
+                        r="46"
+                        fill="none"
                         stroke="var(--accent)"
-                        strokeWidth="2"
+                        strokeDasharray="4 6"
                       />
-                      <circle
-                        r="9"
-                        fill="var(--brand-orange)"
-                        stroke="var(--brand-black)"
-                        strokeWidth="2"
-                      />
-                      <path d="M0 -4L3.8 -1.2L2.4 3.2H-2.4L-3.8 -1.2Z" fill="var(--brand-black)" />
+                    ))}
+                    <path
+                      data-show="intercept"
+                      d={`M${xy(PASSES[0].from)}Q${xy(PASSES[0].bend)} ${xy(PASSES[0].to)}`}
+                      stroke="var(--muted)"
+                      strokeDasharray="5 6"
+                    />
+                    <path
+                      data-show="intercept"
+                      d={`M${xy([108, 352])}L${xy([136, 324])}`}
+                      stroke="var(--accent)"
+                      strokeWidth="4"
+                    />
+                  </g>
+
+                  {PASSES.map((pass) => (
+                    <path
+                      key={xy(pass.from)}
+                      data-trail
+                      className="tactics-trail"
+                      d={`M${xy(pass.from)}Q${xy(pass.bend)} ${xy(pass.to)}`}
+                      pathLength={1}
+                      stroke="var(--accent)"
+                      strokeWidth="3"
+                    />
+                  ))}
+                  {PASSES.map((pass) => (
+                    <path
+                      key={xy(pass.to)}
+                      data-arrow
+                      className="tactics-arrow"
+                      d={arrowHead(pass, rtl)}
+                      pathLength={1}
+                      stroke="var(--accent)"
+                      strokeWidth="3"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  ))}
+
+                  {DEFENDERS.map((player, i) => (
+                    <g key={player.role} data-defender style={{ transform: place(player.at) }}>
+                      <g className="tactics-drift" style={drift(player.from, i)}>
+                        <Shadow />
+                        <circle
+                          className="tactics-ring"
+                          r="17"
+                          stroke="var(--accent)"
+                          strokeWidth="3"
+                          style={{ '--order': i } as CSSProperties}
+                        />
+                        <circle r="16" fill="var(--page)" stroke="var(--text)" strokeWidth="3" />
+                        <path d="M-5 -5L5 5M5 -5L-5 5" stroke="var(--text)" strokeWidth="3" />
+                        <RoleBadge role={player.role} order={i} rtl={rtl} />
+                      </g>
+                    </g>
+                  ))}
+
+                  {ATTACKERS.map((player, i) => (
+                    <g key={player.label} data-attacker style={{ transform: place(player.at) }}>
+                      <g className="tactics-drift" style={drift(player.from, i + 3)}>
+                        <Shadow />
+                        <circle r="17" fill="var(--text)" />
+                        <text
+                          y="5.5"
+                          textAnchor="middle"
+                          fill="var(--page)"
+                          fontSize="16"
+                          fontWeight="600"
+                        >
+                          {player.label}
+                        </text>
+                        {player.role && <RoleBadge role={player.role} order={i + 3} rtl={rtl} />}
+                      </g>
+                    </g>
+                  ))}
+
+                  <g className="tactics-ball">
+                    <g data-ball style={{ transform: place(ATTACKERS[0].at) }}>
+                      {/* At the player's feet, not on the number */}
+                      <g transform={`translate(${rtl ? -16 : 16} 14)`}>
+                        <circle
+                          className="tactics-pulse"
+                          r="9"
+                          stroke="var(--accent)"
+                          strokeWidth="2"
+                        />
+                        <circle
+                          r="9"
+                          fill="var(--brand-orange)"
+                          stroke="var(--brand-black)"
+                          strokeWidth="2"
+                        />
+                        <path
+                          d="M0 -4L3.8 -1.2L2.4 3.2H-2.4L-3.8 -1.2Z"
+                          fill="var(--brand-black)"
+                        />
+                      </g>
                     </g>
                   </g>
-                </g>
-              </svg>
+                </svg>,
+              )}
               <div className="mt-4 flex min-h-11 items-center justify-between">
                 <span className="text-sm text-muted">{t.tactics.illustration}</span>
                 <span className="tactics-dots" aria-hidden="true">

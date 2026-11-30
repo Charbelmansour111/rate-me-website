@@ -1,3 +1,5 @@
+import { frozen } from '@/lib/frozen';
+
 /**
  * Two thick oblique strokes, orange and white, as if laid on with a paint roller, behind the
  * tactics section's content: each a wide stroke with thin ridges of lighter and darker paint along
@@ -27,7 +29,7 @@ const STROKES: Stroke[] = [
 const RIDGES = [-0.34, -0.06, 0.27];
 
 export function BrushStrokes() {
-  return (
+  return frozen(
     <svg
       className="brush-strokes"
       viewBox="0 0 1000 620"
@@ -53,6 +55,6 @@ export function BrushStrokes() {
           </g>
         ))}
       </g>
-    </svg>
+    </svg>,
   );
 }

@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react';
+import { frozen } from '@/lib/frozen';
 
 /**
  * The site's thick drawn lines (WEBSITE 31, 32): the tactics panel's roller strokes
@@ -58,7 +59,7 @@ export function DrawnLine({
     ...(length !== undefined && { '--band-length': `${length * 100}%` }),
     ...(thick !== undefined && { '--band-thick': `${thick}px` }),
   } as CSSProperties;
-  return (
+  return frozen(
     <svg
       className={`drawn drawn-${variant}${place ? ` band-${place}` : ''}${variant === 'band' ? ` band-${tone}` : ''} ${className}`}
       viewBox={viewBox}
@@ -78,6 +79,6 @@ export function DrawnLine({
             vectorEffect="non-scaling-stroke"
           />
         ))}
-    </svg>
+    </svg>,
   );
 }

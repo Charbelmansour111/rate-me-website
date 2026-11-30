@@ -1,3 +1,5 @@
+import { frozen } from '@/lib/frozen';
+
 /** Simple line icons, drawn here in the site's own stroke; the link carries the name. */
 const paths: Record<string, string> = {
   Instagram:
@@ -11,7 +13,7 @@ const paths: Record<string, string> = {
 };
 
 export function SocialIcon({ name }: { name: string }) {
-  return (
+  return frozen(
     <svg
       viewBox="0 0 24 24"
       className="size-6"
@@ -23,6 +25,6 @@ export function SocialIcon({ name }: { name: string }) {
       aria-hidden="true"
     >
       <path d={paths[name]} />
-    </svg>
+    </svg>,
   );
 }
