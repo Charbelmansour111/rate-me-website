@@ -117,16 +117,17 @@ test('the steps follow the scroll (pinned) or play by themselves (phone)', async
       vh: innerHeight,
       height: el.clientHeight,
     }));
-    // No dead scroll (WEBSITE 17): the pin is as long as its steps need, under two screens
-    expect(height).toBeLessThanOrEqual(vh * 1.75);
+    // No dead scroll (WEBSITE 17, 35): the pin holds the panel for at most 0.6 of a screen
+    const pin = await section.locator('.tactics-pin').evaluate((el) => el.clientHeight);
+    expect(height - pin).toBeLessThanOrEqual(vh * 0.6);
     // The first step starts within a quarter of a screen of the section coming in
     await page.evaluate((y) => scrollTo({ top: y, behavior: 'instant' }), top - vh * 0.74);
     await expect(section).toHaveAttribute('data-step', '0');
-    // Then one step every 40% of a screen (markers 40vh apart, read at 75% of the screen)
+    // Then one step every 26% of a screen (markers 26vh apart, read at 75% of the screen)
     for (const step of [1, 2]) {
       await page.evaluate(
         (y) => scrollTo({ top: y, behavior: 'instant' }),
-        top + (step * 0.4 + 0.2) * vh - 0.75 * vh,
+        top + (step * 0.26 + 0.13) * vh - 0.75 * vh,
       );
       await expect(section).toHaveAttribute('data-step', String(step));
     }

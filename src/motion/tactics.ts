@@ -234,7 +234,7 @@ export function startTactics(root: HTMLElement, signal: AbortSignal) {
   seen.observe(stage);
 
   // Pinned: three invisible markers down the track choose the step, as each crosses a line at 75%
-  // of the screen (src/app/motion.css places them 40vh apart).
+  // of the screen (src/app/motion.css places them 26vh apart).
   const markers = [...root.querySelectorAll('[data-marker]')];
   const scroll = new IntersectionObserver(
     (entries) => {
