@@ -75,14 +75,20 @@ export function HomePage({ locale }: { locale: Locale }) {
           <section className="walk-hero">
             <div className="wrap">
               <div className="panel band-host grid items-center gap-x-12 gap-y-14 lg:grid-cols-[1.5fr_1fr]">
-                <DrawnLine variant="band" place="bottom-start" angle={-3} length={0.5} thick={40} />
+                <DrawnLine
+                  variant="band"
+                  place="bottom-start"
+                  angle={-5}
+                  length={0.62}
+                  thick={100}
+                />
                 <DrawnLine
                   variant="band"
                   place="top-end"
                   tone="cream"
-                  angle={-15}
-                  length={0.3}
-                  thick={38}
+                  angle={-14}
+                  length={0.36}
+                  thick={78}
                   className="band-extra"
                 />
                 <PanelLines />
@@ -144,7 +150,7 @@ export function HomePage({ locale }: { locale: Locale }) {
           <section className="section" aria-labelledby="why-title">
             <div className="wrap">
               <div className="panel band-host">
-                <DrawnLine variant="band" place="start" angle={-72} length={0.3} thick={54} />
+                <DrawnLine variant="band" place="start" angle={-84} length={0.46} thick={100} />
                 <PanelLines />
 
                 <p data-reveal className="kicker">
@@ -212,14 +218,14 @@ export function HomePage({ locale }: { locale: Locale }) {
           <section id="community" className="section" aria-labelledby="community-title">
             <div className="wrap">
               <div className="panel band-host grid gap-16 lg:grid-cols-2">
-                <DrawnLine variant="band" place="heading" angle={-9} length={0.8} thick={92} />
+                <DrawnLine variant="band" place="end" angle={78} length={0.5} thick={100} />
                 <DrawnLine
                   variant="band"
-                  place="top-end"
+                  place="bottom-start"
                   tone="cream"
-                  angle={-22}
-                  length={0.24}
-                  thick={34}
+                  angle={-8}
+                  length={0.42}
+                  thick={78}
                   className="band-extra"
                 />
                 <PanelLines />
@@ -309,7 +315,7 @@ export function HomePage({ locale }: { locale: Locale }) {
           <section id="pre-register" className="section" aria-labelledby="form-title">
             <div className="wrap">
               <div data-reveal className="form-card panel band-host mx-auto max-w-3xl">
-                <DrawnLine variant="band" place="top-end" angle={-16} length={0.2} thick={28} />
+                <DrawnLine variant="band" place="top-end" angle={-18} length={0.26} thick={64} />
                 <PanelLines />
                 <div className="mb-6">
                   <p data-reveal className="kicker">

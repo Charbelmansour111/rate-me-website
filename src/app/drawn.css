@@ -1,4 +1,4 @@
-/* --- The drawn lines (src/components/drawn-line.tsx, WEBSITE 31, 32) ---
+/* --- The drawn lines (src/components/drawn-line.tsx, WEBSITE 31, 32, 33) ---
    Tokens: how thick, what colour, how long the draw. Each variant sets its own; a panel's colours
    flow in through --accent. A band's own tokens (angle, length, thickness) come on its element. */
 :root {
@@ -7,14 +7,15 @@
   --drawn-underline: 9px;
   --drawn-corner: 5px;
   --drawn-button: 3px;
-  /* The bands' second colour: cream on the dark panels, a warm ink on the light ones */
-  --band-cream: #d9c9ae;
-  --band-cream-ridge: #e8dcc6;
+  /* The bands' second colour, outside a panel; a panel sets its own (src/app/palette.css: cream on
+     a dark panel, a light orange on a cream one) */
+  --band-cream: #f6f1e8;
   --band-scale: 1;
 }
-:root[data-theme='dark'] {
-  --band-cream: #f6f1e8;
-  --band-cream-ridge: #ffffff;
+/* Solid paint, as on the tactics panel (WEBSITE 33): the ridges a little lighter, never a tint */
+:root,
+.panel {
+  --band-cream-ridge: color-mix(in srgb, var(--band-cream) 70%, #ffffff);
 }
 @media (max-width: 47.99rem) {
   :root {
@@ -50,6 +51,7 @@
 /* Under a heading: in its own space, below the words */
 .drawn-underline {
   --drawn-width: var(--drawn-underline);
+  --drawn-colour: var(--brand-orange);
   width: min(11rem, 55%);
   height: 0.9rem;
   margin-top: 0.6rem;
@@ -83,15 +85,19 @@
   height: 12px;
 }
 
-/* --- Bands on the panels, as on the tactics panel: under the panel's content (the panel is
-   isolated), in its padding or faint behind its heading, each panel its own place and angle --- */
+/* --- Bands on the panels, as on the tactics panel (WEBSITE 32, 33): solid orange or cream, its
+   thickness, under the panel's content (the panel is isolated), half outside the panel's edge so
+   the half that shows lies in its padding, never over its words; each panel its own place and
+   angle --- */
 .band-host {
   position: relative;
   isolation: isolate;
   overflow: clip;
 }
 .drawn-band {
-  --band-thick: 60px;
+  /* Turned about its middle (a band is set at an angle), so it draws in from its middle too */
+  transform-origin: center;
+  --band-thick: 100px;
   --band-length: 50%;
   --band-angle: -12deg;
   --thick: calc(var(--band-thick) * var(--band-scale));
@@ -103,10 +109,11 @@
   rotate: var(--band-angle);
 }
 [dir='rtl'] .drawn-band {
+  transform-origin: center;
   rotate: calc(var(--band-angle) * -1);
 }
 .band-orange {
-  --drawn-colour: var(--brand-orange);
+  --drawn-colour: #ff5a00;
   --ridge-1: #ff7a2e;
   --ridge-2: #e24f00;
   --ridge-3: #ff8a45;
@@ -135,31 +142,30 @@
   stroke: var(--ridge-3) !important;
   translate: 0 16px;
 }
-/* Where, on its panel */
+/* Where, on its panel: half over the edge */
 .band-top-end {
   top: 0;
-  inset-inline-end: -4%;
-  translate: 0 -30%;
+  inset-inline-end: -6%;
+  translate: 0 -48%;
 }
 .band-bottom-start {
   bottom: 0;
-  inset-inline-start: -4%;
-  translate: 0 55%;
-}
-.band-start {
-  top: 38%;
-  inset-inline-start: -14%;
+  inset-inline-start: -6%;
+  translate: 0 52%;
 }
 .band-bottom {
   bottom: 0;
-  inset-inline-start: 18%;
-  translate: 0 40%;
+  inset-inline-start: 26%;
+  translate: 0 64%;
 }
-/* Behind a heading: long and faint, so the words over it keep their contrast */
-.band-heading {
-  top: 6%;
-  inset-inline-start: -6%;
-  opacity: 0.16;
+/* Nearly upright along a side: its middle on the panel's edge */
+.band-start {
+  top: 30%;
+  inset-inline-start: calc(var(--band-length) / -2 - 1.25rem);
+}
+.band-end {
+  top: 40%;
+  inset-inline-end: calc(var(--band-length) / -2 - 1.25rem);
 }
 @media (max-width: 47.99rem) {
   /* A phone: fewer bands */

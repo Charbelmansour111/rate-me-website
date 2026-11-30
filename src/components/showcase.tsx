@@ -87,9 +87,9 @@ export function Showcase({ locale }: { locale: Locale }) {
             variant="band"
             place="bottom"
             tone="cream"
-            angle={-4}
-            length={0.6}
-            thick={46}
+            angle={-3}
+            length={0.7}
+            thick={96}
           />
           <PanelLines />
           <p data-reveal className="kicker">

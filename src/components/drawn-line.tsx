@@ -9,9 +9,10 @@ import type { CSSProperties } from 'react';
  * - `corner`: two strokes on a card's corners, in its padding's edge: drawn on hover on a computer,
  *   there at rest on a phone.
  * - `button`: a stroke in a button's lower padding, drawn on hover and focus.
- * - `band`: a thick roller band on a panel, as on the tactics panel: where it sits (`place`), its
- *   colour (`tone`), and its angle, length and thickness (tokens, each panel its own), always in the
- *   panel's padding or faint behind its heading, never over its words.
+ * - `band`: a thick roller band on a panel, as on the tactics panel: solid orange or cream, its
+ *   thickness; where it sits (`place`), its colour (`tone`), and its angle, length and thickness
+ *   (tokens, each panel its own); half over the panel's edge, the half that shows in its padding,
+ *   never over its words.
  * - `rule`: a thin line across, the footer's one decoration.
  *
  * Under reduced motion and without JavaScript every line is simply there, drawn. They mirror in
@@ -19,7 +20,7 @@ import type { CSSProperties } from 'react';
  */
 export type DrawnVariant = 'underline' | 'corner' | 'button' | 'band' | 'rule';
 /** Where a band sits on its panel (start and end follow the reading direction). */
-export type BandPlace = 'top-end' | 'bottom-start' | 'start' | 'heading' | 'bottom';
+export type BandPlace = 'top-end' | 'bottom-start' | 'start' | 'end' | 'bottom';
 
 const PATHS: Record<DrawnVariant, { viewBox: string; d: string }> = {
   underline: { viewBox: '0 0 200 16', d: 'M4 11C52 5 120 13 196 6' },
