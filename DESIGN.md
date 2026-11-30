@@ -581,6 +581,15 @@ simply there, drawn (`<html data-lines>` is set only by the motion code, `src/mo
   are one steady compositor layer (`.walk-group`, `will-change: transform`): over the walk's canvas
   they were made layers by overlap, rebuilt and re-rastered whole each time an animation in them
   started or stopped. Cards lean in 3D only while the mouse is on them.
+- A phone's load (WEBSITE 37): the walk's code, its start and its first frame each come in a task
+  of their own, and the drawn lines learn which are on screen from an observer, never by reading
+  every box at once. The drawings (pitch lines, drawn lines, the tactics and FAQ boards, icons) keep
+  their insides as frozen markup (`src/lib/frozen.ts`), which hydration skips; a unit test holds it
+  to React's own markup. No dictionary reaches the browser's code (paths live in
+  `src/i18n/paths.ts`), and the logo never prefetches the page it is on. Tried and dropped:
+  `content-visibility` on the sections below the first screen (the page's height then changed
+  under the walk, the pin and the smooth scroll) and hydrating sections as they come near through
+  `<Suspense>` (React then sends them as hidden blocks that need JavaScript to show).
 - Pins (WEBSITE 35): the tactics panel is the only part that holds still while the page scrolls,
   on a computer only, for half a screen of extra scroll at most (0.6 is the limit); its three steps
   come as it rises, the play runs while it holds. On a phone nothing is pinned: the panel scrolls
@@ -625,3 +634,5 @@ simply there, drawn (`<html data-lines>` is set only by the motion code, `src/mo
 - No club, league or competition marks, and no stock person presented as a real coach.
 - No numbers, quotes, dates or claims the product cannot back.
 - No motion that runs before first use or under reduced motion.
+- No `<Suspense>` around content that must read without JavaScript, and nothing that changes the
+  page's height after it loads: the walk, the pin and the smooth scroll are measured from it.
