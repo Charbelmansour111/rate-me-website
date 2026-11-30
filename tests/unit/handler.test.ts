@@ -16,9 +16,10 @@ const body = {
   website: '',
 };
 
-function setup(limit = 100) {
+function setup(limit = 100, emailLimit = 100) {
   const provider = new MockProvider();
   const limiter = new RateLimiter({ limit, windowMs: 60_000 });
+  const emailLimiter = new RateLimiter({ limit: emailLimit, windowMs: 60_000 });
   const post = async (payload: unknown, headers: Record<string, string> = {}) => {
     const response = await handlePreRegister(
       new Request('https://getrateme.space/api/pre-register', {
@@ -26,7 +27,12 @@ function setup(limit = 100) {
         headers: { 'content-type': 'application/json', host: 'getrateme.space', ...headers },
         body: typeof payload === 'string' ? payload : JSON.stringify(payload),
       }),
-      { getProvider: () => provider, limiter, now: () => new Date('2026-11-25T10:00:00Z') },
+      {
+        getProvider: () => provider,
+        limiter,
+        emailLimiter,
+        now: () => new Date('2026-11-25T10:00:00Z'),
+      },
     );
     return { status: response.status, headers: response.headers, json: await response.json() };
   };
@@ -122,8 +128,100 @@ describe('POST /api/pre-register', () => {
     expect((await post({ ...body, turnstileToken: 'bad' })).status).toBe(403);
     expect(provider.entries).toHaveLength(0);
 
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ success: true })));
-    expect((await post({ ...body, turnstileToken: 'good' })).status).toBe(200);
+    // Solved on another site: no use here
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(Response.json({ success: true, hostname: 'elsewhere.com' })),
+    );
+    expect((await post({ ...body, turnstileToken: 'theirs' })).status).toBe(403);
+    expect(provider.entries).toHaveLength(0);
+
+    const verify = vi
+      .fn()
+      .mockResolvedValue(Response.json({ success: true, hostname: 'getrateme.space' }));
+    vi.stubGlobal('fetch', verify);
+    expect(
+      (await post({ ...body, turnstileToken: 'good' }, { 'x-forwarded-for': '203.0.113.9' }))
+        .status,
+    ).toBe(200);
     expect(provider.entries).toHaveLength(1);
+    // The visitor's address goes to Cloudflare with the token
+    expect(String(verify.mock.calls[0][1].body)).toContain('remoteip=203.0.113.9');
+  });
+
+  it("refuses another site's page, even without an Origin", async () => {
+    const { post, provider } = setup();
+    expect((await post(body, { 'sec-fetch-site': 'cross-site' })).status).toBe(400);
+    expect((await post(body, { 'sec-fetch-site': 'same-origin' })).status).toBe(200);
+    expect(provider.entries).toHaveLength(1);
+  });
+
+  it('stops reading a body that grows past the limit, said or not', async () => {
+    const { provider } = setup();
+    const huge = new ReadableStream({
+      pull(controller) {
+        controller.enqueue(new TextEncoder().encode('x'.repeat(4096)));
+      },
+    });
+    const response = await handlePreRegister(
+      new Request('https://getrateme.space/api/pre-register', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', host: 'getrateme.space' },
+        body: huge,
+        duplex: 'half',
+      } as RequestInit),
+      { getProvider: () => provider, limiter: new RateLimiter({ limit: 9, windowMs: 1000 }) },
+    );
+    expect(response.status).toBe(413);
+  });
+
+  it('limits one email, however many addresses send it', async () => {
+    const { post } = setup(100, 2);
+    const from = (ip: string) => ({ 'x-forwarded-for': ip });
+    expect((await post(body, from('203.0.113.1'))).status).toBe(200);
+    expect((await post(body, from('203.0.113.2'))).status).toBe(200);
+    const third = await post(body, from('203.0.113.3'));
+    expect(third.status).toBe(429);
+    expect(Number(third.headers.get('retry-after'))).toBeGreaterThan(0);
+    // Another email is not held up
+    expect((await post({ ...body, email: 'nour@club.lb' }, from('203.0.113.3'))).status).toBe(200);
+  });
+
+  it('one signup at a time per email: the same address from two devices at once', async () => {
+    const { post, provider } = setup();
+    let release = () => {};
+    const gate = new Promise<void>((done) => (release = done));
+    const subscribe = vi.spyOn(provider, 'subscribe').mockImplementation(async () => {
+      await gate;
+    });
+    const both = Promise.all([
+      post(body, { 'x-forwarded-for': '203.0.113.1' }),
+      post({ ...body, name: 'Someone Else' }, { 'x-forwarded-for': '203.0.113.2' }),
+    ]);
+    await new Promise((done) => setTimeout(done, 20));
+    release();
+    const answers = await both;
+    expect(answers.map((a) => a.status)).toEqual([200, 200]);
+    expect(subscribe).toHaveBeenCalledTimes(1);
+    // Once done, the next one goes through again
+    await post(body);
+    expect(subscribe).toHaveBeenCalledTimes(2);
+  });
+
+  it('many people at once, from many devices: every one is kept, once', async () => {
+    const { post, provider } = setup(1000, 1000);
+    const people = Array.from({ length: 200 }, (_, i) => ({
+      ...body,
+      name: `Player ${String.fromCharCode(65 + (i % 26))}`,
+      email: `player${i}@club.lb`,
+    }));
+    const answers = await Promise.all(
+      [...people, ...people].map((person, i) =>
+        post(person, { 'x-forwarded-for': `198.51.100.${i % 250}` }),
+      ),
+    );
+    expect(answers.every((a) => a.status === 200)).toBe(true);
+    expect(new Set(provider.entries.map((e) => e.email)).size).toBe(200);
+    expect(provider.entries).toHaveLength(200);
   });
 });

@@ -197,11 +197,13 @@ test('the honeypot is out of reach for people, and a bot gets a plain success', 
   await expect(page.getByRole('heading', { name: "You're on the list" })).toBeVisible();
 });
 
-test('slows down after ten tries', async ({ request }) => {
+test('slows down after thirty tries from one address (a team on one mobile network fits)', async ({
+  request,
+}) => {
   // This fixture has its own headers: a fresh address for every run.
   const headers = { 'x-forwarded-for': `limit-${Date.now()}-${Math.random()}` };
   const post = () => request.post('/api/pre-register', { data: {}, headers });
-  for (let i = 0; i < 10; i++) expect((await post()).status()).toBe(422);
+  for (let i = 0; i < 30; i++) expect((await post()).status()).toBe(422);
   const blocked = await post();
   expect(blocked.status()).toBe(429);
   expect(Number(blocked.headers()['retry-after'])).toBeGreaterThan(0);
