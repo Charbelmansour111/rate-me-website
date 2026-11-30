@@ -19,7 +19,7 @@ export const STYLE = {
   accent: 2,
   /** A light (strips, lamps, the tunnel's mouth): cream, glowing. */
   light: 3,
-  /** Walnut (WEBSITE 34): the locker room's benches and alcove frames. */
+  /** Walnut (WEBSITE 34): the locker room's shelves and alcove frames. */
   wood: 4,
   /** A light strip: a warm cream-white core in an orange glow. */
   lamp: 5,
@@ -27,6 +27,8 @@ export const STYLE = {
   glint: 6,
   /** Cream: a number on an orange shirt. */
   cream: 7,
+  /** Dark walnut, low (WEBSITE 35): the benches, so the shirts above them lead. */
+  bench: 8,
 } as const;
 export type Style = (typeof STYLE)[keyof typeof STYLE];
 /** How a shape is filled. */
@@ -82,6 +84,10 @@ export const INK = {
     [246, 238, 222, 1],
     [246, 238, 222, 1],
   ],
+  bench: [
+    [58, 38, 24, 0.75],
+    [62, 43, 29, 0.85],
+  ],
   fillLight: [
     [255, 138, 61, 0.1],
     [255, 241, 214, 0.32],
@@ -114,6 +120,7 @@ export const STYLE_INK: Ink[] = [
   'lamp',
   'glint',
   'cream',
+  'bench',
 ];
 /** Each fill's ink, by its index in FILL. */
 export const FILL_INK: Ink[] = ['fillLight', 'wash', 'shade', 'kitOrange', 'kitCream'];
@@ -125,8 +132,8 @@ export const GROUND = {
   paper: { room: [205, 184, 156], pitch: [176, 188, 158] },
   night: { room: [16, 12, 9], pitch: [8, 14, 9] },
 } as const;
-/** Each style's width (CSS px): line, faint, accent, light, wood, lamp, glint, cream. */
-export const WIDTHS = [2.2, 1.3, 3.4, 2.6, 2.8, 3.4, 2, 2.4];
+/** Each style's width (CSS px): line, faint, accent, light, wood, lamp, glint, cream, bench. */
+export const WIDTHS = [2.2, 1.3, 3.4, 2.6, 2.8, 3.4, 2, 2.4, 2.6];
 /** How strongly a line is drawn by how near it is (m): near, middle, far. */
 export const DEPTHS = [1, 0.72, 0.42];
 export const depthOf = (z: number) => (z < 14 ? 0 : z < 40 ? 1 : 2);
@@ -519,7 +526,7 @@ export function buildWorld(): World {
     // The low bench along the wall's foot: its seat and front, its legs
     const seatX = s * (W - 0.5);
     const seat = 0.44;
-    b.line(STYLE.wood, [
+    b.line(STYLE.bench, [
       [seatX, seat, far],
       [seatX, seat, door - 0.3],
       [x, seat, door - 0.3],
@@ -533,7 +540,7 @@ export function buildWorld(): World {
       { detail: true },
     );
     for (let z = far + 0.8; z < door - 0.3; z += 2.1) {
-      b.line(STYLE.wood, [
+      b.line(STYLE.bench, [
         [seatX + s * 0.06, seat - 0.08, z],
         [seatX + s * 0.06, 0, z],
       ]);
