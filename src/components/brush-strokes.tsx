@@ -18,8 +18,9 @@ const STROKES: Stroke[] = [
   {
     d: 'M-120 486C180 466 470 508 760 474S1010 452 1140 468',
     width: 74,
-    colour: '#f6f1e8',
-    ridges: ['#ffffff', '#e6dfd3', '#fffaf2'],
+    // Cream on the dark panel, a warm ink on the light one (src/app/drawn.css: --band-cream)
+    colour: 'var(--band-cream)',
+    ridges: ['var(--band-cream-ridge)', 'var(--band-cream)', 'var(--band-cream-ridge)'],
   },
 ];
 /** Where each ridge runs across its stroke, as a share of the stroke's width (centre at 0). */

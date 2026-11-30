@@ -82,7 +82,15 @@ export function Showcase({ locale }: { locale: Locale }) {
   return (
     <section id="inside" className="section" aria-labelledby="inside-title">
       <div className="wrap">
-        <div className="panel">
+        <div className="panel band-host">
+          <DrawnLine
+            variant="band"
+            place="bottom"
+            tone="cream"
+            angle={-4}
+            length={0.6}
+            thick={46}
+          />
           <PanelLines />
           <p data-reveal className="kicker">
             {t.showcase.kicker}

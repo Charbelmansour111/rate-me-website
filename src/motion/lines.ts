@@ -1,15 +1,15 @@
 /**
  * The drawn lines (src/components/drawn-line.tsx) draw themselves in, once, as they come on to
- * the screen: a wipe in CSS (src/app/drawn.css), this only says when. Those on the screen already
+ * the screen: a transform in CSS (src/app/drawn.css), this only says when. Those on the screen already
  * stay drawn (no flash as the code arrives). Never under reduced motion: this code does not load,
  * and every line is simply there.
  */
 export function startDrawnLines(signal: AbortSignal) {
   const root = document.documentElement;
   const lines = [...document.querySelectorAll<SVGElement>('[data-drawn]')].filter((el) =>
-    ['underline', 'divider', 'band', 'rule'].includes(el.dataset.drawn ?? ''),
+    ['underline', 'band', 'rule'].includes(el.dataset.drawn ?? ''),
   );
-  // A line is wiped out of sight until drawn, so its holder is what is watched as it comes in
+  // A line is folded to nothing until drawn, so its holder is what is watched as it comes in
   const held = new Map<Element, SVGElement[]>();
   for (const el of lines) {
     const holder = el.parentElement!;

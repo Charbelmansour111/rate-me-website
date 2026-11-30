@@ -16,8 +16,8 @@ export function startChrome(signal: AbortSignal) {
   const page = ScrollTrigger.create({
     start: 0,
     end: 'max',
-    onUpdate: (self) => follow(self.progress, self.scroll()),
-    onRefresh: (self) => follow(self.progress, self.scroll(), true),
+    onUpdate: (self) => follow(self.progress),
+    onRefresh: (self) => follow(self.progress),
   });
 
   const footer = startFooter();

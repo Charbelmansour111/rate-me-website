@@ -275,6 +275,9 @@ test('the walk: a drawing, from the locker room through the tunnel to the pitch,
 });
 
 test('the walk: it eases to where the page is, then stops drawing', async ({ page }) => {
+  // The match plays on at the end of the walk (WEBSITE 32); from the governor's second step it is
+  // a still formation, and then at rest nothing is drawn
+  await page.addInitScript(() => localStorage.setItem('walk-quality', '2'));
   await page.goto('/', { waitUntil: 'networkidle' });
   const walk = page.locator('[data-walk]');
   await expect(walk).toHaveAttribute('data-drawn', '');
@@ -287,7 +290,7 @@ test('the walk: it eases to where the page is, then stops drawing', async ({ pag
   await expect
     .poll(async () => Number(await walk.getAttribute('data-at')), { timeout: 3000 })
     .toBeCloseTo(0.4, 2);
-  // At rest it draws nothing more (here, past the tunnel's flicker)
+  // At rest it draws nothing more
   await page.evaluate((top) => scrollTo({ top, behavior: 'instant' }), Math.round(end * 0.8));
   await expect
     .poll(async () => Number(await walk.getAttribute('data-at')), { timeout: 3000 })
@@ -887,25 +890,40 @@ test.describe('without JavaScript', () => {
 });
 
 test.describe('the drawn lines (WEBSITE 31)', () => {
-  test('one system: under headings, on cards, across gaps, in buttons, behind two blocks', async ({
+  test('one system: under headings, on cards, in buttons, bands on most panels', async ({
     page,
     isMobile,
   }) => {
     await page.goto('/', { waitUntil: 'networkidle' });
     const count = (variant: string) => page.locator(`[data-drawn="${variant}"]`).count();
     expect(await count('underline')).toBeGreaterThanOrEqual(6);
-    expect(await count('divider')).toBe(8);
     expect(await count('corner')).toBeGreaterThanOrEqual(3);
     expect(await count('button')).toBeGreaterThanOrEqual(1);
-    expect(await count('band')).toBe(2);
     expect(await count('rule')).toBe(1);
+    // No band across the screen between the panels (WEBSITE 32): bands live on the panels only,
+    // on most of them but not all, each its own place
+    expect(await page.locator('[data-walk-gap] *').count()).toBe(0);
+    const hosts = await page
+      .locator('.panel')
+      .evaluateAll((panels) =>
+        panels.map((p) => p.querySelector(':scope > [data-drawn="band"], .brush-strokes') !== null),
+      );
+    const share = hosts.filter(Boolean).length / hosts.length;
+    expect(share).toBeGreaterThanOrEqual(0.6);
+    expect(share).toBeLessThan(1);
+    const places = await page
+      .locator('[data-drawn="band"]')
+      .evaluateAll((bands) =>
+        bands.map((b) => `${b.getAttribute('class')} ${b.getAttribute('style')}`),
+      );
+    expect(new Set(places).size).toBe(places.length);
     // Decorative, never in the way
     for (const line of await page.locator('[data-drawn]').all()) {
       await expect(line).toHaveAttribute('aria-hidden', 'true');
       await expect(line).toHaveCSS('pointer-events', 'none');
     }
-    // A phone shows fewer: no band behind the blocks
-    if (isMobile) await expect(page.locator('[data-drawn="band"]').first()).toBeHidden();
+    // A phone shows fewer
+    if (isMobile) await expect(page.locator('.band-extra').first()).toBeHidden();
   });
 
   test('a heading line draws in once as it comes, and never sits over the heading', async ({

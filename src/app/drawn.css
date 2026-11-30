@@ -1,20 +1,26 @@
-/* --- The drawn lines (src/components/drawn-line.tsx, WEBSITE 31) ---
-   Tokens: how thick, what colour, how long the draw. Each variant sets its own; a panel's stage
-   colours flow in through --accent and --chalk. */
+/* --- The drawn lines (src/components/drawn-line.tsx, WEBSITE 31, 32) ---
+   Tokens: how thick, what colour, how long the draw. Each variant sets its own; a panel's colours
+   flow in through --accent. A band's own tokens (angle, length, thickness) come on its element. */
 :root {
   --drawn-time: 0.8s;
   --drawn-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --drawn-underline: 9px;
   --drawn-corner: 5px;
-  --drawn-divider: 12px;
   --drawn-button: 3px;
-  --drawn-band: 120px;
+  /* The bands' second colour: cream on the dark panels, a warm ink on the light ones */
+  --band-cream: #d9c9ae;
+  --band-cream-ridge: #e8dcc6;
+  --band-scale: 1;
+}
+:root[data-theme='dark'] {
+  --band-cream: #f6f1e8;
+  --band-cream-ridge: #ffffff;
 }
 @media (max-width: 47.99rem) {
   :root {
     --drawn-underline: 6px;
-    --drawn-divider: 8px;
     --drawn-corner: 3px;
+    --band-scale: 0.55;
   }
 }
 .drawn {
@@ -57,27 +63,8 @@
   height: calc(100% - 0.9rem);
   z-index: 2;
 }
-/* Across an open gap */
-.drawn-divider {
-  --drawn-width: var(--drawn-divider);
-  --drawn-colour: color-mix(in srgb, var(--brand-orange) 55%, transparent);
-  position: absolute;
-  inset: 22% 6%;
-  width: 88%;
-  height: 56%;
-}
-/* Every other gap's band leans the other way */
-.walk-gap:nth-of-type(even) .drawn-divider path {
-  transform: scaleY(-1);
-  transform-box: view-box;
-  transform-origin: center;
-}
-[dir='rtl'] .walk-gap:nth-of-type(even) .drawn-divider path {
-  transform: scale(-1, -1);
-}
 /* What carries a line holds it */
-.btn,
-.walk-gap {
+.btn {
   position: relative;
 }
 /* In a button's lower padding */
@@ -89,34 +76,95 @@
   width: 72%;
   height: 0.5rem;
 }
-/* Behind a block's content: faint, and under it (the block is isolated) */
-.drawn-band {
-  --drawn-width: var(--drawn-band);
-  --drawn-colour: color-mix(in srgb, var(--accent) 9%, transparent);
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  z-index: -1;
-}
-.drawn-block {
-  position: relative;
-  isolation: isolate;
-  overflow: clip;
-}
 /* A thin line across (the footer's top) */
 .drawn-rule {
   --drawn-width: 3px;
   width: 100%;
   height: 12px;
 }
+
+/* --- Bands on the panels, as on the tactics panel: under the panel's content (the panel is
+   isolated), in its padding or faint behind its heading, each panel its own place and angle --- */
+.band-host {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+}
+.drawn-band {
+  --band-thick: 60px;
+  --band-length: 50%;
+  --band-angle: -12deg;
+  --thick: calc(var(--band-thick) * var(--band-scale));
+  --drawn-width: var(--thick);
+  position: absolute;
+  z-index: -1;
+  width: var(--band-length);
+  height: calc(var(--thick) * 1.6);
+  rotate: var(--band-angle);
+}
+[dir='rtl'] .drawn-band {
+  rotate: calc(var(--band-angle) * -1);
+}
+.band-orange {
+  --drawn-colour: var(--brand-orange);
+  --ridge-1: #ff7a2e;
+  --ridge-2: #e24f00;
+  --ridge-3: #ff8a45;
+}
+.band-cream {
+  --drawn-colour: var(--band-cream);
+  --ridge-1: var(--band-cream-ridge);
+  --ridge-2: var(--band-cream);
+  --ridge-3: var(--band-cream-ridge);
+}
+/* The roller's texture: thin ridges of lighter and darker paint along it (user units: the band's
+   box is 1.6 thicknesses tall, 100 units) */
+.drawn-band .band-ridge {
+  stroke-width: calc(var(--thick) * 0.12);
+  stroke-opacity: 0.7;
+}
+.band-ridge-a {
+  stroke: var(--ridge-1) !important;
+  translate: 0 -19px;
+}
+.band-ridge-b {
+  stroke: var(--ridge-2) !important;
+  translate: 0 -3px;
+}
+.band-ridge-c {
+  stroke: var(--ridge-3) !important;
+  translate: 0 16px;
+}
+/* Where, on its panel */
+.band-top-end {
+  top: 0;
+  inset-inline-end: -4%;
+  translate: 0 -30%;
+}
+.band-bottom-start {
+  bottom: 0;
+  inset-inline-start: -4%;
+  translate: 0 55%;
+}
+.band-start {
+  top: 38%;
+  inset-inline-start: -14%;
+}
+.band-bottom {
+  bottom: 0;
+  inset-inline-start: 18%;
+  translate: 0 40%;
+}
+/* Behind a heading: long and faint, so the words over it keep their contrast */
+.band-heading {
+  top: 6%;
+  inset-inline-start: -6%;
+  opacity: 0.16;
+}
 @media (max-width: 47.99rem) {
-  /* A phone: fewer lines, and quieter ones */
-  .drawn-band {
+  /* A phone: fewer bands */
+  .band-extra {
     display: none;
-  }
-  .drawn-corner {
-    --drawn-colour: color-mix(in srgb, var(--accent) 55%, transparent);
   }
 }
 
@@ -124,8 +172,7 @@
 :root[data-lines='live'] .drawn {
   transition: transform var(--drawn-time) var(--drawn-ease);
 }
-:root[data-lines='live']
-  :is(.drawn-underline, .drawn-divider, .drawn-band, .drawn-rule):not([data-in]) {
+:root[data-lines='live'] :is(.drawn-underline, .drawn-band, .drawn-rule):not([data-in]) {
   transform: scaleX(0);
 }
 @media (hover: hover) and (pointer: fine) {

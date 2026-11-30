@@ -15,7 +15,6 @@ import { FeatureIcon } from './feature-icon';
 import { HeroDrill } from './hero-drill';
 import { PanelLines } from './pitch-lines';
 import { PreRegisterForm } from './pre-register-form';
-import { RunningLine } from './running-line';
 import { spotlightStops } from './react-bits/spotlight-card';
 import { DrawnLine } from './drawn-line';
 import { WalkCanvas, WalkDim, WalkGap, WalkGroup } from './journey-walk';
@@ -59,7 +58,6 @@ export function HomePage({ locale }: { locale: Locale }) {
       <main id="main" className="relative overflow-x-clip">
         <WalkCanvas />
         <WalkDim />
-        <RunningLine />
         <p className="scroll-cue" aria-hidden="true">
           {t.hero.scroll}
           <svg viewBox="0 0 24 24" className="size-4">
@@ -76,8 +74,17 @@ export function HomePage({ locale }: { locale: Locale }) {
         <WalkGroup scene="locker">
           <section className="walk-hero">
             <div className="wrap">
-              <div className="panel drawn-block grid items-center gap-x-12 gap-y-14 lg:grid-cols-[1.5fr_1fr]">
-                <DrawnLine variant="band" />
+              <div className="panel band-host grid items-center gap-x-12 gap-y-14 lg:grid-cols-[1.5fr_1fr]">
+                <DrawnLine variant="band" place="bottom-start" angle={-3} length={0.5} thick={40} />
+                <DrawnLine
+                  variant="band"
+                  place="top-end"
+                  tone="cream"
+                  angle={-15}
+                  length={0.3}
+                  thick={38}
+                  className="band-extra"
+                />
                 <PanelLines />
                 <div>
                   <h1 className="display h1">
@@ -136,7 +143,8 @@ export function HomePage({ locale }: { locale: Locale }) {
           <WalkGap />
           <section className="section" aria-labelledby="why-title">
             <div className="wrap">
-              <div className="panel relative overflow-clip">
+              <div className="panel band-host">
+                <DrawnLine variant="band" place="start" angle={-72} length={0.3} thick={54} />
                 <PanelLines />
 
                 <p data-reveal className="kicker">
@@ -203,8 +211,17 @@ export function HomePage({ locale }: { locale: Locale }) {
         <WalkGroup scene="pitch">
           <section id="community" className="section" aria-labelledby="community-title">
             <div className="wrap">
-              <div className="panel drawn-block grid gap-16 overflow-clip lg:grid-cols-2">
-                <DrawnLine variant="band" />
+              <div className="panel band-host grid gap-16 lg:grid-cols-2">
+                <DrawnLine variant="band" place="heading" angle={-9} length={0.8} thick={92} />
+                <DrawnLine
+                  variant="band"
+                  place="top-end"
+                  tone="cream"
+                  angle={-22}
+                  length={0.24}
+                  thick={34}
+                  className="band-extra"
+                />
                 <PanelLines />
 
                 <div>
@@ -291,7 +308,8 @@ export function HomePage({ locale }: { locale: Locale }) {
           <WalkGap />
           <section id="pre-register" className="section" aria-labelledby="form-title">
             <div className="wrap">
-              <div data-reveal className="form-card panel mx-auto max-w-3xl">
+              <div data-reveal className="form-card panel band-host mx-auto max-w-3xl">
+                <DrawnLine variant="band" place="top-end" angle={-16} length={0.2} thick={28} />
                 <PanelLines />
                 <div className="mb-6">
                   <p data-reveal className="kicker">

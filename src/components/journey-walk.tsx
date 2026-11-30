@@ -2,8 +2,6 @@ import type { ReactNode } from 'react';
 
 import { WALK_SCRIPT, type SceneId, type StageId } from '@/config/journey.config';
 
-import { DrawnLine } from './drawn-line';
-
 /**
  * The walk from the locker room to the pitch, behind the page: a drawing (WEBSITE 31,
  * src/motion/drawn-walk.ts). Before its code (and without it) the canvas shows a still of the same
@@ -36,14 +34,7 @@ export function WalkGroup({ scene, children }: { scene: SceneId; children: React
   );
 }
 
-/**
- * An open view between two sections: the walk shows through, with nothing written on it but a
- * diagonal band drawn as it comes in (src/components/drawn-line.tsx).
- */
+/** An open view between two sections: the walk shows through, with nothing on it. */
 export function WalkGap() {
-  return (
-    <div className="walk-gap" data-walk-gap aria-hidden="true">
-      <DrawnLine variant="divider" />
-    </div>
-  );
+  return <div className="walk-gap" data-walk-gap aria-hidden="true" />;
 }

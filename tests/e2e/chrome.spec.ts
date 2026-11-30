@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { STAGE_STEPS, stageAt, stageColors } from '../../src/config/stages';
+import { stageAt } from '../../src/config/stages';
 import { ARABIC_ENABLED } from '../../src/config/site';
 
 /** Wakes the motion code (it waits for the first sign of use) and waits for it. */
@@ -55,61 +55,37 @@ const walkState = (page: Page) =>
     };
   });
 
-test.describe('the panels follow the walk', () => {
+test.describe('the UI keeps one palette (WEBSITE 32)', () => {
   test.skip(({ isMobile }) => isMobile, 'the same code on every screen; once is enough');
 
-  test('locker room, tunnel, field: each at its own progress, blended across a boundary', async ({
-    page,
-  }) => {
-    test.slow();
-    await page.goto('/', { waitUntil: 'networkidle' });
-    await wake(page);
-    const seen: string[] = [];
-    for (const share of [0, 0.1, 0.2, 0.25, 0.4, 0.55, 0.62, 0.8, 1]) {
-      await scrollToShare(page, share);
-      const { progress, surface } = await walkState(page);
-      // The colours are the ones the config gives for this point of the walk
-      const step = Math.round(progress * STAGE_STEPS) / STAGE_STEPS;
-      expect(surface, `at ${progress.toFixed(3)}`).toBe(stageAt(step).surface);
-      seen.push(surface);
-    }
-    expect(seen).toContain(stageColors.locker.surface);
-    expect(seen).toContain(stageColors.tunnel.surface);
-    expect(seen).toContain(stageColors.field.surface);
-    // Somewhere in between, neither stage: a blend, not a pop
-    expect(seen.some((s) => !Object.values(stageColors).some((c) => c.surface === s))).toBeTruthy();
-  });
-
-  test('reduced motion: each part has its stage, the same as the end state with motion', async ({
-    browser,
-  }) => {
-    const calm = await browser.newPage({ reducedMotion: 'reduce' });
-    await calm.goto('/');
-    const panels = (page: Page) =>
-      page.evaluate(() =>
-        [...document.querySelectorAll('.walk-group')].map((group) => ({
-          stage: (group as HTMLElement).dataset.stage,
-          ground: getComputedStyle(group.querySelector('.panel')!).backgroundColor,
-        })),
+  for (const theme of ['light', 'dark'] as const) {
+    test(`${theme}: every panel the same from top to bottom, no green, and AA`, async ({
+      page,
+    }) => {
+      test.slow();
+      await page.addInitScript((t) => localStorage.setItem('theme', t), theme);
+      await page.goto('/', { waitUntil: 'networkidle' });
+      await wake(page);
+      const expected = stageAt(0, theme).surface;
+      for (const share of [0, 0.2, 0.4, 0.62, 0.8, 1]) {
+        await scrollToShare(page, share);
+        const { surface } = await walkState(page);
+        expect(surface, `at ${share}`).toBe(expected);
+      }
+      // Every panel, the form and the header, read as the page has them
+      const grounds = await page.evaluate(() =>
+        [...document.querySelectorAll<HTMLElement>('.panel, .site-bar, footer')].map((el) => {
+          const cs = getComputedStyle(el);
+          return { ground: cs.backgroundColor, text: cs.color };
+        }),
       );
-    const still = await panels(calm);
-    expect(still.map((p) => p.stage)).toEqual(['locker', 'tunnel', 'field']);
-    expect(new Set(still.map((p) => p.ground)).size).toBe(3);
-    await expect(calm.locator('html')).not.toHaveAttribute('data-stages', 'live');
-
-    // With motion, at the bottom: the field's colours, exactly as the still page has them
-    const moving = await browser.newPage();
-    await moving.goto('/', { waitUntil: 'networkidle' });
-    await wake(moving);
-    await scrollToShare(moving, 1);
-    const end = await panels(moving);
-    expect(end[2].ground).toBe(still[2].ground);
-    const footer = (page: Page) =>
-      page.locator('footer').evaluate((el) => getComputedStyle(el).backgroundColor);
-    expect(await footer(moving)).toBe(await footer(calm));
-    await calm.close();
-    await moving.close();
-  });
+      for (const { ground } of grounds) {
+        const [r, g, b] = ground.match(/[\d.]+/g)!.map(Number);
+        // Green leads where it is the strongest channel by a margin
+        expect(g > r + 12 && g > b + 12, ground).toBe(false);
+      }
+    });
+  }
 });
 
 test.describe('the header', () => {
@@ -275,59 +251,12 @@ test('coming soon stays on what is not released, and every card has a photo', as
   );
 });
 
-test('the running line draws down with the scroll, and its nodes fill as you reach them', async ({
+test('no running line down the page (WEBSITE 32): the header keeps its progress line', async ({
   page,
 }) => {
-  test.skip(
-    test.info().project.name === 'mobile',
-    'a phone: a still running line, no dim over a drawing (WEBSITE 27)',
-  );
-  test.slow();
-  await page.goto('/', { waitUntil: 'networkidle' });
-  const line = page.locator('[data-run-line]');
-  await expect(line).toHaveAttribute('aria-hidden', 'true');
-  await wake(page);
-  await expect(line).toHaveAttribute('data-live', '');
-  const state = () =>
-    line.evaluate((el) => ({
-      // With motion the drawn part is a bar scaled by a transform (WEBSITE 26)
-      drawn: new DOMMatrix(getComputedStyle(el.querySelector('.run-bar')!).transform).d,
-      on: el.querySelectorAll('.run-on').length,
-      nodes: el.querySelectorAll('.run-node').length,
-    }));
-  await scrollToShare(page, 0.15);
-  const early = await state();
-  await scrollToShare(page, 0.7);
-  const later = await state();
-  expect(later.drawn).toBeGreaterThan(early.drawn);
-  expect(later.on).toBeGreaterThan(early.on);
-  await scrollToShare(page, 1);
-  const end = await state();
-  expect(end.drawn).toBeGreaterThan(0.99);
-  expect(end.on).toBe(end.nodes);
-  expect(end.nodes).toBe(7);
-  // Out of the content: left of the panels (right of them in Arabic)
-  const gap = await page.evaluate(() => {
-    const run = document.querySelector('[data-run-line]')!.getBoundingClientRect();
-    const panel = document.querySelector('.walk-content .panel')!.getBoundingClientRect();
-    return panel.left - run.right;
-  });
-  expect(gap).toBeGreaterThanOrEqual(0);
-});
-
-test('the running line: a still line with every node filled under reduced motion', async ({
-  browser,
-}) => {
-  const page = await browser.newPage({ reducedMotion: 'reduce' });
   await page.goto('/');
-  const line = page.locator('[data-run-line]');
-  await expect(line.locator('.run-node')).toHaveCount(7);
-  expect(await line.evaluate((el) => el.hasAttribute('data-live'))).toBeFalsy();
-  const offset = await line
-    .locator('.run-fill')
-    .evaluate((el) => parseFloat(getComputedStyle(el).strokeDashoffset));
-  expect(offset).toBe(0);
-  await page.close();
+  await expect(page.locator('[data-run-line]')).toHaveCount(0);
+  await expect(page.locator('.site-bar-progress')).toHaveCount(1);
 });
 
 test('the end of the page: the walk dims, the pitch is drawn, the footer is up and readable', async ({
