@@ -816,6 +816,12 @@ export function startDrawnWalk(canvas: HTMLCanvasElement, signal: AbortSignal): 
     if (!frame && !document.hidden) frame = requestAnimationFrame(tick);
   };
 
+  // A first visit (WEBSITE 35): its code and pictures still arriving, the walk starts a step lighter
+  // (no glow, no flicker, no bloom); 2 s of frames under 18 ms take it back up (govern, above)
+  try {
+    if (!forced && !sessionStorage.getItem('walk-warm')) level = 1;
+    sessionStorage.setItem('walk-warm', '1');
+  } catch {}
   measure();
   canvas.dataset.quality = String(level);
   if (forced) {
@@ -827,6 +833,15 @@ export function startDrawnWalk(canvas: HTMLCanvasElement, signal: AbortSignal): 
   tick(performance.now());
   canvas.dataset.drawn = '';
   root.dataset.journey = 'on';
+  // Made ahead, while the page is idle (WEBSITE 35): the match's and the crowd's sprites, so the
+  // first frame on the pitch only draws them
+  const idle = (run: () => void) =>
+    'requestIdleCallback' in window
+      ? requestIdleCallback(run, { timeout: 4000 })
+      : setTimeout(run, 1200);
+  idle(() => {
+    if (!signal.aborted) paintSprites();
+  });
 
   addEventListener('scroll', wake, { passive: true, signal });
   addEventListener(
