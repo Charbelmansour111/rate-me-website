@@ -890,9 +890,14 @@ export function startDrawnWalk(canvas: HTMLCanvasElement, signal: AbortSignal): 
       if (want && /^[0-4]$/.test(want)) setLevel(Number(want), Number.NEGATIVE_INFINITY);
     } catch {}
   }
-  tick(performance.now());
-  canvas.dataset.drawn = '';
-  root.dataset.journey = 'on';
+  // The first frame in a task of its own, apart from building the world (WEBSITE 37): the still
+  // stays until it is drawn
+  frame = requestAnimationFrame((now) => {
+    frame = 0;
+    tick(now);
+    canvas.dataset.drawn = '';
+    root.dataset.journey = 'on';
+  });
   // Made ahead, while the page is idle (WEBSITE 35, 36): the players' sprites, then the crowd's
   // most used sizes, one sprite per idle moment and only when it has time to spare, so none of it
   // becomes a long task while the page loads on a slow phone

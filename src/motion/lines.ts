@@ -13,11 +13,8 @@ export function startDrawnLines(signal: AbortSignal) {
   const held = new Map<Element, SVGElement[]>();
   for (const el of lines) {
     const holder = el.parentElement!;
-    const box = holder.getBoundingClientRect();
-    if (box.top < innerHeight && box.bottom > 0) el.dataset.in = '';
-    else held.set(holder, [...(held.get(holder) ?? []), el]);
+    held.set(holder, [...(held.get(holder) ?? []), el]);
   }
-  root.dataset.lines = 'live';
   const seen = new IntersectionObserver(
     (entries) => {
       for (const { target, isIntersecting } of entries) {
@@ -28,8 +25,19 @@ export function startDrawnLines(signal: AbortSignal) {
     },
     { rootMargin: '0px 0px -15% 0px' },
   );
-  for (const holder of held.keys()) seen.observe(holder);
+  // Which are on the screen already, from the observer's first report rather than reading every
+  // box at once, which forced a layout of the whole page as the code started (WEBSITE 37)
+  const first = new IntersectionObserver((entries) => {
+    first.disconnect();
+    for (const { target, isIntersecting } of entries) {
+      if (isIntersecting) for (const el of held.get(target) ?? []) el.dataset.in = '';
+      else seen.observe(target);
+    }
+    if (!signal.aborted) root.dataset.lines = 'live';
+  });
+  for (const holder of held.keys()) first.observe(holder);
   signal.addEventListener('abort', () => {
+    first.disconnect();
     seen.disconnect();
     delete root.dataset.lines;
   });

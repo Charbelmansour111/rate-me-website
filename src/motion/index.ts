@@ -34,9 +34,11 @@ export function startMotion(signal: AbortSignal) {
   const root = document.documentElement;
   if (canvas && root.dataset.walkStill === undefined) {
     import('./drawn-walk').then(
-      ({ startDrawnWalk }) => {
-        if (!signal.aborted) startDrawnWalk(canvas, signal);
-      },
+      // Started a frame after its code is read, so the two are not one long task (WEBSITE 37)
+      ({ startDrawnWalk }) =>
+        requestAnimationFrame(() => {
+          if (!signal.aborted) startDrawnWalk(canvas, signal);
+        }),
       // Offline: the still stays
       () => {},
     );
