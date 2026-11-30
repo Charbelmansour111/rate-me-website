@@ -183,11 +183,11 @@ on. Not brutalist, not loud, no confetti.
 
 **Scenes.** Along the walk (0 to 1 of the page above the footer):
 
-| Part   | Walk         | What is drawn                                                                                                                                                                                                                                    |
-| ------ | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Locker | 0 to 0.19    | Lockers down both walls, some open with a shirt inside (no names, no badges), a bench into the depth, ceiling light strips, a tactics board and two shirts on the end wall, its door framed in orange                                            |
-| Tunnel | 0.19 to 0.53 | Rings converging on a bright mouth that grows as you come; handrail lights streaking past, flickering; a breath of rumble                                                                                                                        |
-| Pitch  | 0.53 to 1    | Out of the mouth, the light floods in; up over the goal and the box to the centre circle: grass bands, the markings, both goals, the stands, four floodlights and their beams; the hero's plays run on the grass, their passes drawing in orange |
+| Part   | Walk         | What is drawn                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| ------ | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Locker | 0 to 0.19    | One-point perspective onto the door. Lockers down both walls, 0.75 m each: tall doors with four vent slots, a handle and a number plate (numbers only); a few open with a kit (shirt and shorts) inside; boots on the shelf above some. A wooden bench into the depth with boots and water bottles under it, a ball bag, cones. On the end wall: a tactics board with a 4-3-3 and two runs, a clock over the door, three plain shirts on a rail of hooks (no names, no badges, no club colours). Ceiling light strips with a soft glow and their reflections in the floor tiles. |
+| Tunnel | 0.19 to 0.53 | Rings converging on a bright mouth that grows as you come; handrail lights streaking past, flickering; a breath of rumble                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| Pitch  | 0.53 to 1    | Out of the mouth, the light floods in; up over the goal and the box to the centre circle: grass bands, the markings, both goals, the stands, four floodlights and their beams; the hero's plays run on the grass, their passes drawing in orange                                                                                                                                                                                                                                                                                                                                 |
 
 **Camera.** One continuous move, no cut: a monotone cubic through eight poses (position, tilt), so
 it never overshoots or stops at a pose; the page's position is eased toward with a 90 ms lerp,
@@ -201,7 +201,14 @@ drawn by style: main (ink or cream), faint (detail), accent (orange, glowing) an
 nearer lines stronger. Glows and blooms are made once (a wide faint stroke under the line, a soft
 bitmap scaled), never a shadow or a filter.
 
-**Cost.** A frame projects the world's 1,400 points (one pass over a typed array), skips every line
+**Locker room layers (WEBSITE 31).** The room is drawn in the same world and weight as the tunnel
+and the pitch, so its perspective is exact by construction. Its small things (a locker door's
+vents, handle and plate; a boot, a bottle, the board's formation) are objects: each object's lines
+of one style go into one small path and one stroke, so the detail costs a few draws, not hundreds.
+Detail (vents, plates, boots on the shelves, the net, the clock's ticks, the reflections) is the
+first thing the quality governor drops, and anything under a pixel is never drawn.
+
+**Cost.** A frame projects the world's points (one pass over a typed array), skips every line
 off the screen or under a pixel long, and strokes each line as its own path: one path for many
 lines would make the GPU canvas draw it through a mask of the whole screen (30 fps at 5 megapixels
 where one path a line holds 60). Nothing is allocated. It draws only when the walk moved, the theme
@@ -244,19 +251,24 @@ same size. (The first visit's intro of WEBSITE 25 is gone: there is nothing to w
 
 ### The stages
 
-`src/config/stages.ts` holds the panels' tokens for each part of the walk (`--st-*` custom
-properties, copied into `src/app/palette.css`, kept equal by `tests/unit/stages.test.ts`):
+`src/config/stages.ts` holds each part's palette, taken from the scene drawn behind it (WEBSITE 31),
+in each theme (`--st-*` custom properties, copied into `src/app/palette.css`, kept equal by
+`tests/unit/stages.test.ts`). Panels pass them on to everything in them: cards, text accents,
+borders, buttons, the pitch lines; the header takes them too.
 
-| Stage                   | Surface   | Text      | Muted     | Lines     | Pitch lines | Panel edge  |
-| ----------------------- | --------- | --------- | --------- | --------- | ----------- | ----------- |
-| Locker room (0 to 0.22) | `#f3ece1` | `#0b0b0c` | `#544c42` | `#d3c7b3` | black       | black       |
-| Tunnel (0.22 to 0.59)   | `#0f0e0d` | `#f6f1e8` | `#bdb5a8` | `#34302a` | orange      | orange, 30% |
-| Field (0.59 to the end) | `#0b2a1c` | `#ffffff` | `#bdd4c6` | `#24503c` | white       | white, 35%  |
+| Scene                   | Light theme                                       | Dark theme                                           |
+| ----------------------- | ------------------------------------------------- | ---------------------------------------------------- |
+| Locker room (0 to 0.22) | Pale wood `#f2e8d9`, ink text, steel edge, orange | Dark oak `#1b1814`, white text, steel edge, orange   |
+| Tunnel (0.22 to 0.59)   | Deep dark `#0f0e0d`, warm white, orange glow      | Deeper `#0b0a09`, warm white, a stronger orange glow |
+| Field (0.59 to the end) | Pitch green `#0b2a1c`, white, cream lines, orange | Deep green `#0a2318`, white, cream lines, orange     |
 
-The ranges are shares of the walk (`stageRanges` in `src/config/journey.config.ts`), so they
-follow any frame count. Across a boundary the colours blend over 0.4 of the shorter stage, in OKLab;
-wherever a blend would put text under AA, the text is pushed lighter or darker until it passes, and
-the unit test checks every mix in 100 steps.
+The ranges are shares of the walk (`stageRanges` in `src/config/journey.config.ts`). Across a
+boundary the colours blend over 0.4 of the shorter stage, in OKLab, in 60 steps, written only on
+the panels on the screen and the header, never on `<html>`; wherever a blend would put text under
+AA, the text is pushed lighter or darker until it passes. The unit test checks AA (4.5:1 for text,
+3:1 for outlines and large orange) for every scene in both themes, every blend in 100 steps and
+500 points along the walk. The header's text over its see-through bar passes over a black and a
+white pixel alike, so every palette's main text is white or black.
 
 ### Neutral
 
@@ -334,7 +346,7 @@ paused off screen; still under reduced motion.
 
 `src/components/pitch-lines.tsx`, drawn in the stage's pitch-line colour: the halfway line and
 half of the centre circle on every panel's top edge, corner arcs in its corners, a penalty-box
-corner on cards, a dashed pass with an arrow, and half a pitch at the top of the footer.
+corner on cards, and a dashed pass with an arrow.
 
 ### Buttons
 
@@ -395,9 +407,12 @@ menu button that opens the rest in a dialog.
 
 ### Footer
 
-On the field's colours, with half a pitch drawn across its top over a faint black-and-white band
-of turf (faded at its edges, never under text). The contact block, Privacy, Terms,
-Cookie settings and the language switch.
+Calm, on a dark base (`#0d0c0b`) in both themes, cream text (`#f6f1e8`), orange for what you act
+on. One thin orange line drawn across its top is its only decoration. The logo and a short line,
+the language switch, and how to reach us (the email and the social links, when they are set),
+then three columns of links: Product (Features, The app, Pre-register), Company (Community, FAQ),
+Legal (Privacy, Terms, Cookie settings). Stacked on a phone; 44px targets; a 2px orange focus
+ring. Nothing that is not known is shown: no placeholder (`business` in `src/config/site.ts`).
 
 ### Inside the app
 
@@ -418,6 +433,28 @@ A canvas fixed behind the page, at the screen's size, the drawing of the walk (a
 motion: a still of the same drawing, the pitch. Over the last 12% of the page a black layer dims it
 to 45% brightness (never a filter on the canvas).
 
+### The drawn lines (WEBSITE 31)
+
+The tactics panel's thick drawn bands, as one system: `DrawnLine` (`src/components/drawn-line.tsx`,
+styles and tokens in `src/app/drawn.css`). Each is a ready-made SVG path in the walk's orange
+(the stage's `--accent`), drawn in by a wipe (a `clip-path` on its box), once; never layout, never
+a loop.
+
+| Variant     | Where                                                                               | How it draws                                       |
+| ----------- | ----------------------------------------------------------------------------------- | -------------------------------------------------- |
+| `underline` | under every section heading, in its own space                                       | as it comes on to the screen                       |
+| `corner`    | two corners of the why and feature cards, in their padding's edge                   | on hover and focus on a computer; there on a phone |
+| `divider`   | a diagonal band across each open gap (every other one leaning the other way)        | as it comes in                                     |
+| `button`    | in the lower padding of the hero's buttons                                          | on hover and focus                                 |
+| `band`      | one large, faint band behind the hero and the community blocks, under their content | as it comes in; not on a phone                     |
+| `rule`      | the footer's top                                                                    | as it comes in                                     |
+
+Tokens: `--drawn-underline` 9px, `--drawn-corner` 5px, `--drawn-divider` 12px (55% orange),
+`--drawn-button` 3px, `--drawn-band` 120px (9% orange), `--drawn-time` 0.8s; thinner on a phone.
+A line sits behind or beside text, never over it. Under reduced motion and without JavaScript
+every line is simply there, drawn (`<html data-lines>` is set only by the motion code,
+`src/motion/lines.ts`). In Arabic they run the other way.
+
 ### The running line
 
 An orange line down the page's edge (the right edge in Arabic), outside the content, behind the
@@ -433,11 +470,11 @@ screen readers.
   wheel's glide on a computer.
 - Content is visible at rest; only what is still below the screen waits to rise in. Headings rise
   word by word, never letter by letter (Arabic letters join). The footer rises in, part by part, as
-  its pitch lines draw themselves.
+  its orange line draws itself.
 - Hover motion is for mouse users only: the light on cards, the tilt and glare on phones (React
   Bits TiltedCard), the tabs drawn to the mouse
   (React Bits Magnet), a 2px lift and a slow photo zoom on feature cards.
-- Durations 0.3 to 0.8s (the footer's lines 1.1s), easing `power3.out` or
+- Durations 0.3 to 0.8s, easing `power3.out` or
   `cubic-bezier(0.2, 0.8, 0.2, 1)`: things settle, they never bounce or overshoot. Nothing loops
   off screen. "Scroll" at the top fades once the page moves.
 
@@ -456,7 +493,7 @@ screen readers.
   `tests/unit/photos.test.ts`); app screens stay as the app shows them, with an "Example" tag
   where they show sample data. Any mark on a stock photo (a club's or a tournament's name, a
   sponsor, a league patch) goes under a soft round blur; makers' logos on boots and balls stay.
-- Use stock photos for atmosphere only (the community, the footer's turf), with no faces, logos or
+- Use stock photos for atmosphere only (the community), with no faces, logos or
   names, never as our coach, player or club.
 
 ### Don't
