@@ -2,7 +2,17 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 import { stageRanges, stageFrames } from '@/config/journey.config';
-import { barGround, blend, STAGES, stageAt, stageColors, stageCss, worstOn } from '@/config/stages';
+import {
+  barGround,
+  blend,
+  STAGES,
+  stageAt,
+  stageColors,
+  stageCss,
+  stagePalettes,
+  worstOn,
+  type Theme,
+} from '@/config/stages';
 import { contrast } from '@/lib/color';
 
 const css = readFileSync('src/app/palette.css', 'utf8');
@@ -30,9 +40,12 @@ describe('stages follow the walk', () => {
   });
 });
 
-describe.each(STAGES)('stage colours: %s', (id) => {
-  const s = stageColors[id];
-  it('text, muted, small orange and error text are AA on every ground', () => {
+const THEMES: Theme[] = ['light', 'dark'];
+const SCENES = THEMES.flatMap((theme) => STAGES.map((id) => [theme, id] as const));
+
+describe.each(SCENES)('scene palette (WEBSITE 31): %s %s', (theme, id) => {
+  const s = stagePalettes[theme][id];
+  it('text, muted, small orange and error text are AA (4.5:1) on every ground', () => {
     for (const fg of [s.text, s.muted, s.accentText, s.danger]) {
       expect(worstOn(s, fg), fg).toBeGreaterThanOrEqual(4.5);
     }
@@ -44,18 +57,19 @@ describe.each(STAGES)('stage colours: %s', (id) => {
   it('the orange button stays orange with black text', () => {
     expect(contrast('#0b0b0c', '#ff5a00')).toBeGreaterThanOrEqual(4.5);
   });
-  it('the header over the photo: AA over a black and a white pixel', () => {
+  it('the header over the drawing: AA over a black and a white pixel', () => {
     for (const under of ['#000000', '#ffffff']) {
       expect(contrast(s.text, barGround(s, under)), under).toBeGreaterThanOrEqual(4.5);
     }
   });
 });
 
-describe('every in-between mix stays AA', () => {
+describe.each(THEMES)('every in-between mix stays AA: %s', (theme) => {
+  const colours = stagePalettes[theme];
   const pairs = STAGES.slice(1).map((b, i) => [STAGES[i], b] as const);
   it.each(pairs)('%s to %s, in 100 steps', (a, b) => {
     for (let k = 0; k <= 100; k++) {
-      const s = blend(stageColors[a], stageColors[b], k / 100);
+      const s = blend(colours[a], colours[b], k / 100);
       for (const fg of [s.text, s.muted, s.accentText, s.danger]) {
         expect(worstOn(s, fg), `${k}% ${fg}`).toBeGreaterThanOrEqual(4.5);
       }
@@ -65,9 +79,15 @@ describe('every in-between mix stays AA', () => {
   });
   it('along the whole walk, in 500 steps', () => {
     for (let k = 0; k <= 500; k++) {
-      const s = stageAt(k / 500);
-      expect(worstOn(s, s.text)).toBeGreaterThanOrEqual(4.5);
-      expect(worstOn(s, s.muted)).toBeGreaterThanOrEqual(4.5);
+      const s = stageAt(k / 500, theme);
+      for (const fg of [s.text, s.muted, s.accentText]) {
+        expect(worstOn(s, fg), `${k / 500} ${fg}`).toBeGreaterThanOrEqual(4.5);
+      }
     }
+  });
+  it('each scene of the walk has its own palette', () => {
+    expect(stageAt(0, theme)).toEqual(colours.locker);
+    expect(stageAt(0.4, theme)).toEqual(colours.tunnel);
+    expect(stageAt(1, theme)).toEqual(colours.field);
   });
 });

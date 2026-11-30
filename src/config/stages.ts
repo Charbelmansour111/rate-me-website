@@ -32,56 +32,117 @@ export type StageTokens = {
   danger: string;
 };
 
-export const stageColors: Record<StageId, StageTokens> = {
-  locker: {
-    surface: '#f3ece1',
-    soft: '#eae1d2',
-    softer: '#e0d5c3',
-    text: '#0b0b0c',
-    muted: '#544c42',
-    accent: '#c44300',
-    accentText: '#9e3400',
-    line: '#d3c7b3',
-    edge: '#7a6f61',
-    chalk: '#c7baa4',
-    pitchLine: '#0b0b0c',
-    panelEdge: '#0b0b0c',
-    glow: '#ff5a0066',
-    danger: '#a3221b',
+export type Theme = 'light' | 'dark';
+
+/**
+ * Each part's palette, from the scene drawn behind it (WEBSITE 31), in each theme. Locker room:
+ * warm wood and steel with orange; tunnel: deep dark with an orange glow; field: pitch green, cream
+ * and orange. The light theme's locker room is a pale wood; the dark theme's a dark oak.
+ */
+export const stagePalettes: Record<Theme, Record<StageId, StageTokens>> = {
+  light: {
+    locker: {
+      surface: '#f2e8d9',
+      soft: '#e8dbc6',
+      softer: '#ddccb2',
+      text: '#0b0b0c',
+      muted: '#4f463b',
+      accent: '#c44300',
+      accentText: '#9a3300',
+      line: '#cfc0a7',
+      edge: '#75695a',
+      chalk: '#c3b193',
+      pitchLine: '#0b0b0c',
+      panelEdge: '#5b6168',
+      glow: '#ff5a0066',
+      danger: '#a3221b',
+    },
+    tunnel: {
+      surface: '#0f0e0d',
+      soft: '#1a1815',
+      softer: '#23201c',
+      text: '#f6f1e8',
+      muted: '#bdb5a8',
+      accent: '#ff5a00',
+      accentText: '#ff8a3d',
+      line: '#34302a',
+      edge: '#857d70',
+      chalk: '#3a362f',
+      pitchLine: '#ff5a00',
+      panelEdge: '#ff5a004d',
+      glow: '#ff5a0080',
+      danger: '#ffb4ab',
+    },
+    field: {
+      surface: '#0b2a1c',
+      soft: '#103424',
+      softer: '#163f2d',
+      text: '#ffffff',
+      muted: '#bdd4c6',
+      accent: '#ff5a00',
+      accentText: '#ffb07a',
+      line: '#24503c',
+      edge: '#7ea892',
+      chalk: '#2c5c46',
+      pitchLine: '#fbf6ea',
+      panelEdge: '#fbf6ea59',
+      glow: '#ff5a0066',
+      danger: '#ffb4ab',
+    },
   },
-  tunnel: {
-    surface: '#0f0e0d',
-    soft: '#1a1815',
-    softer: '#23201c',
-    text: '#f6f1e8',
-    muted: '#bdb5a8',
-    accent: '#ff5a00',
-    accentText: '#ff8a3d',
-    line: '#34302a',
-    edge: '#857d70',
-    chalk: '#3a362f',
-    pitchLine: '#ff5a00',
-    panelEdge: '#ff5a004d',
-    glow: '#ff5a0080',
-    danger: '#ffb4ab',
-  },
-  field: {
-    surface: '#0b2a1c',
-    soft: '#103424',
-    softer: '#163f2d',
-    text: '#ffffff',
-    muted: '#bdd4c6',
-    accent: '#ff5a00',
-    accentText: '#ffb07a',
-    line: '#24503c',
-    edge: '#7ea892',
-    chalk: '#2c5c46',
-    pitchLine: '#ffffff',
-    panelEdge: '#ffffff59',
-    glow: '#ff5a0066',
-    danger: '#ffb4ab',
+  dark: {
+    locker: {
+      surface: '#1b1814',
+      soft: '#241f1a',
+      softer: '#2d2721',
+      text: '#ffffff',
+      muted: '#c4b8a6',
+      accent: '#ff5a00',
+      accentText: '#ff8a3d',
+      line: '#3b342c',
+      edge: '#8d8273',
+      chalk: '#433b31',
+      pitchLine: '#ff8a3d',
+      panelEdge: '#a3998a59',
+      glow: '#ff5a0066',
+      danger: '#ffb4ab',
+    },
+    tunnel: {
+      surface: '#0b0a09',
+      soft: '#15130f',
+      softer: '#1e1b17',
+      text: '#f6f1e8',
+      muted: '#b9b1a4',
+      accent: '#ff5a00',
+      accentText: '#ff8a3d',
+      line: '#2e2a25',
+      edge: '#847c6f',
+      chalk: '#36322c',
+      pitchLine: '#ff5a00',
+      panelEdge: '#ff5a0066',
+      glow: '#ff5a0099',
+      danger: '#ffb4ab',
+    },
+    field: {
+      surface: '#0a2318',
+      soft: '#0f2c20',
+      softer: '#153627',
+      text: '#ffffff',
+      muted: '#b6cbbd',
+      accent: '#ff5a00',
+      accentText: '#ffad73',
+      line: '#1f4433',
+      edge: '#77a08a',
+      chalk: '#275240',
+      pitchLine: '#f6f1e3',
+      panelEdge: '#f6f1e34d',
+      glow: '#ff5a0066',
+      danger: '#ffb4ab',
+    },
   },
 };
+/** The light theme's palettes (the default). */
+export const stageColors = stagePalettes.light;
 
 export const STAGES = Object.keys(stageRanges) as StageId[];
 /** Text that must reach 4.5:1 on every ground of its stage, and controls' outlines 3:1. */
@@ -100,20 +161,21 @@ export const cssName = (token: string) =>
 export const STAGE_STEPS = 60;
 
 /** The colours at walk progress `p`: one stage's own, or a blend near a boundary. */
-export function stageAt(p: number): StageTokens {
+export function stageAt(p: number, theme: Theme = 'light'): StageTokens {
+  const colours = stagePalettes[theme];
   for (let i = 0; i < STAGES.length - 1; i++) {
     const [a, b] = [STAGES[i], STAGES[i + 1]];
     const edge = stageRanges[a].to;
     const span =
       stageBlend *
       Math.min(stageRanges[a].to - stageRanges[a].from, stageRanges[b].to - stageRanges[b].from);
-    if (p < edge - span / 2) return stageColors[a];
+    if (p < edge - span / 2) return colours[a];
     if (p <= edge + span / 2) {
       const x = (p - (edge - span / 2)) / span;
-      return blend(stageColors[a], stageColors[b], x * x * (3 - 2 * x));
+      return blend(colours[a], colours[b], x * x * (3 - 2 * x));
     }
   }
-  return stageColors[STAGES[STAGES.length - 1]];
+  return colours[STAGES[STAGES.length - 1]];
 }
 
 /** Two stages mixed at `t`; text pushed lighter or darker wherever the mix would fail AA. */
@@ -148,9 +210,12 @@ export function stageCss() {
     `${selector} {\n${Object.entries(stageVars(tokens))
       .map(([k, v]) => `  ${k}: ${v};`)
       .join('\n')}\n}`;
+  const dark = ":root[data-theme='dark']";
   return [
-    block(':root', stageColors.tunnel),
-    ...STAGES.map((id) => block(`[data-stage='${id}']`, stageColors[id])),
+    block(':root', stagePalettes.light.tunnel),
+    ...STAGES.map((id) => block(`[data-stage='${id}']`, stagePalettes.light[id])),
+    block(dark, stagePalettes.dark.tunnel),
+    ...STAGES.map((id) => block(`${dark} [data-stage='${id}']`, stagePalettes.dark[id])),
   ].join('\n');
 }
 

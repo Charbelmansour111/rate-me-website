@@ -3,7 +3,7 @@ import {
   STAGE_STEPS as STEPS,
   STAGES,
   stageAt,
-  stageColors,
+  stagePalettes,
   stageVars,
   type StageTokens,
 } from '@/config/stages';
@@ -27,6 +27,7 @@ import { luminance } from '@/lib/color';
  */
 export function followStages(signal: AbortSignal, discreteNow: () => boolean = () => false) {
   const root = document.documentElement;
+  const theme = () => (root.dataset.theme === 'dark' ? 'dark' : 'light');
   const cache = new Map<number, Record<string, string>>();
   let shown: StageTokens | undefined;
   let vars: Record<string, string> | undefined;
@@ -41,7 +42,7 @@ export function followStages(signal: AbortSignal, discreteNow: () => boolean = (
     if (!vars || given.get(el) === shownStep) return;
     // Its own stage's colours, from the stylesheet, are these already: nothing to restyle
     const own = (el.closest<HTMLElement>('[data-stage]')?.dataset.stage ?? '') as StageId;
-    if (!given.has(el) && shown === stageColors[own]) return;
+    if (!given.has(el) && shown === stagePalettes[theme()][own]) return;
     given.set(el, shownStep);
     for (const [name, value] of Object.entries(vars)) el.style.setProperty(name, value);
   };
@@ -64,13 +65,18 @@ export function followStages(signal: AbortSignal, discreteNow: () => boolean = (
   const apply = (progress: number) => {
     const p = Math.max(0, Math.min(1, progress));
     const discrete = discreteNow();
+    // Each theme has its own palettes (WEBSITE 31): its steps are counted apart
+    const mode = theme();
+    const offset = mode === 'dark' ? 10_000 : 0;
     // A phone: the stage it is in, never a blend
     const found = STAGES.findIndex((id) => p < stageRanges[id].to);
     const stage = found < 0 ? STAGES.length - 1 : found;
-    const step = discrete ? -1 - stage : Math.round(p * STEPS);
+    const step = (discrete ? -1 - stage : Math.round(p * STEPS)) + offset;
     if (step === shownStep) return;
     shownStep = step;
-    const tokens = discrete ? stageColors[STAGES[stage]] : stageAt(step / STEPS);
+    const tokens = discrete
+      ? stagePalettes[mode][STAGES[stage]]
+      : stageAt((step - offset) / STEPS, mode);
     // Inside a stage it is the same object: nothing to write
     if (tokens === shown) return;
     shown = tokens;
