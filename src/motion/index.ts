@@ -52,6 +52,8 @@ export function startMotion(signal: AbortSignal) {
   const used = new AbortController();
   signal.addEventListener('abort', () => used.abort());
   const load = () => {
+    // Once: the first use and the idle moment may both come
+    if (used.signal.aborted) return;
     used.abort();
     import('./rich').then(
       ({ startScroll, startRich }) => {
@@ -67,6 +69,15 @@ export function startMotion(signal: AbortSignal) {
   };
   for (const type of FIRST_USE) {
     addEventListener(type, load, { passive: true, signal: used.signal });
+  }
+  // On a computer it comes during the intro, once the page is idle (WEBSITE 35), so it never lands
+  // in the middle of the first scroll. A phone runs little of it: there it waits for the first use
+  if (matchMedia('(min-width: 48rem)').matches) {
+    const early = window.setTimeout(() => {
+      if ('requestIdleCallback' in window) requestIdleCallback(load, { timeout: 2500 });
+      else load();
+    }, 900);
+    used.signal.addEventListener('abort', () => clearTimeout(early));
   }
 }
 

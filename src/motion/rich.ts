@@ -17,9 +17,16 @@ export function startScroll(signal: AbortSignal) {
   // cards rising in as they come, and the brush strokes drawing, are effects over content that is
   // there at rest
   if (narrow()) return;
-  startChrome(signal);
-  startBrush(signal);
-  startReveals(signal);
+  // One at a time, a frame apart (WEBSITE 35): each reads the page's layout as it starts, and
+  // together they held a frame for 60 ms on a first visit
+  const steps = [startChrome, startBrush, startReveals];
+  const next = () => {
+    const step = steps.shift();
+    if (!step || signal.aborted) return;
+    step(signal);
+    if (steps.length) requestAnimationFrame(() => setTimeout(next, 0));
+  };
+  next();
 }
 
 /** A phone's width: its walk is a drawing, and the effects that cost smoothness stay off. */
