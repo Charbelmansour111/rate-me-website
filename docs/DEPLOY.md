@@ -26,6 +26,30 @@ and sets no cookie: the language is the URL.
 4. **Settings > SMTP & API > API keys**: create a key. This is `BREVO_API_KEY`.
 5. Leave IP restriction for API keys off: Vercel's addresses change.
 6. Before sending a campaign, verify a sender address on getrateme.space (SPF, DKIM, DMARC).
+7. Optional, recommended: **email confirmation (double opt-in)**, see below.
+
+### Email confirmation (double opt-in, free)
+
+With it, a signup is not added straight away: Brevo emails a link, and the person joins the list,
+with their details, only once they open it. Fake and mistyped addresses never reach the list.
+
+1. Verify the sender address first (step 6): the confirmation email is sent from it.
+2. In Brevo, create the double opt-in confirmation template: **Templates > New template**, mark it
+   as a double opt-in template, and put the confirmation link in it with the tag `{{ doubleoptin }}`
+   (Brevo's own default double opt-in template already has it). Write it in English and Arabic, or
+   make two and keep one; the link opens the page in the language the person signed up in.
+3. Its number is `BREVO_DOI_TEMPLATE_ID`. Add it in Vercel, then redeploy.
+4. Test: sign up with a real address. The form says **Check your inbox**; the contact is not on the
+   list yet. Open the email, tap the link: it opens `/confirmed` (or `/ar/confirmed`) and the
+   contact is now on the list with all eight attributes.
+
+The free plan sends 300 emails a day, confirmation emails included. Someone already on the list is
+sent nothing, and one email can be submitted 5 times an hour at most. Without the setting, signups
+are added straight away, as before.
+
+Whatever the setting, the server checks that the email's domain has mail servers (a DNS lookup):
+typos such as `gmial.com` and invented domains are refused with a message on the email field. If
+the lookup fails or is slow, the signup goes through.
 
 ### Or MailerLite
 
@@ -49,6 +73,7 @@ Vercel under **Project > Settings > Environment Variables**:
 | `BREVO_API_KEY` (mark as Sensitive)             | Your key                                        |
 | `BREVO_LIST_ID`                                 | The list number                                 |
 | `MAILERLITE_API_KEY`, `MAILERLITE_GROUP_ID`     | Only with MailerLite                            |
+| `BREVO_DOI_TEMPLATE_ID`                         | Optional: email confirmation, see step 1        |
 | `TURNSTILE_ENABLED`, `_SITE_KEY`, `_SECRET_KEY` | Optional, see below                             |
 | `NEXT_PUBLIC_ANALYTICS_*`                       | Optional, see below                             |
 
@@ -110,9 +135,10 @@ added in Vercel. DNS stays at Namecheap.
 ## 5. Test end to end
 
 1. Open https://getrateme.space and https://getrateme.space/ar.
-2. Pre-register with a real address. Check the contact, its list and all eight attributes in Brevo.
+2. Pre-register with a real address. Check the contact, its list and all eight attributes in Brevo
+   (with email confirmation on, after opening the link in the email).
 3. Send the same address again: the page shows the same success, Brevo still has one contact.
-4. Try `someone@mailinator.com`: the form asks for another address.
+4. Try `someone@mailinator.com` and `someone@gmial.com`: the form asks for another address.
 5. Check `/privacy`, `/terms`, `/robots.txt`, `/sitemap.xml`, and share the link on WhatsApp.
 6. Delete the test contact.
 
