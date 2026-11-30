@@ -183,11 +183,11 @@ on. Not brutalist, not loud, no confetti.
 
 **Scenes.** Along the walk (0 to 1 of the page above the footer):
 
-| Part   | Walk         | What is drawn                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| ------ | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Locker | 0 to 0.19    | A dressing room read at a glance (WEBSITE 32): a long, symmetrical room in one-point perspective onto the tunnel's door. Down both walls, dark recessed alcoves, each with one hanging shirt and its number in orange (no name, no badge, no sponsor); a low bench along the foot of each wall. An orange light strip frames the ceiling and crosses it every 1.6 m, so it reads as frames receding to the door, with a soft glow. A clean floor: lines into the depth, faint joints, a centre circle (no mark in it), the strips' reflections. |
-| Tunnel | 0.19 to 0.53 | Rings converging on a bright mouth that grows as you come; handrail lights streaking past, flickering; a breath of rumble                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| Pitch  | 0.53 to 1    | Out of the mouth, the light floods in; up over the goal and the box to the centre circle: grass bands (a muted grass tone), the markings, both goals, the stands, four floodlights and their beams. A match (WEBSITE 32): two teams, orange and cream, passing along a short scripted sequence round the middle, the formations leaning toward the ball, the ball with a short trail, the pass a thin line; behind the far goal a crowd of simple figures (a head and shoulders) doing a wave.                                                  |
+| Part   | Walk         | What is drawn                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| ------ | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Locker | 0 to 0.19    | A dressing room read at a glance (WEBSITE 32): a long, symmetrical room in one-point perspective onto the tunnel's door. Down both walls, dark recessed alcoves in walnut frames, each with one hanging shirt (no name, no badge, no sponsor); a low walnut bench along the foot of each wall. A light strip, a cream-white core with an orange glow, frames the ceiling and crosses it every 1.6 m, so it reads as frames receding to the door. A clean floor: lines into the depth, faint joints, a centre circle (no mark in it), the strips' reflections in the same cream. |
+| Tunnel | 0.19 to 0.53 | Rings converging on a bright mouth that grows as you come; handrail lights streaking past, flickering; a breath of rumble                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| Pitch  | 0.53 to 1    | Out of the mouth, the light floods in; up over the goal and the box to the centre circle: grass bands (a muted grass tone), the markings, both goals, the stands, four floodlights and their beams. A match (WEBSITE 32): two teams, orange and cream, passing along a short scripted sequence round the middle, the formations leaning toward the ball, the ball with a short trail, the pass a thin line; behind the far goal a crowd of simple figures (a head and shoulders) doing a wave.                                                                                  |
 
 **Camera.** One continuous move, no cut: a monotone cubic through eight poses (position, tilt), so
 it never overshoots or stops at a pose; the page's position is eased toward with a 90 ms lerp,
@@ -196,18 +196,33 @@ dark in the tunnel; the dark theme's is night all the way.
 
 **Layers.** Back to front: the ground; the pitch (seen through the tunnel's mouth, and the door,
 until out on it: a clip to the opening's box); the tunnel (through the door until in it), with a
-lamp's bloom at its mouth; the locker room. Each scene fades as the camera leaves it. Lines are
+lamp's bloom at its mouth, fading as the mouth outgrows the screen; the locker room. Each scene fades as the camera leaves it. Lines are
 drawn by style: main (ink or cream), faint (detail), accent (orange, glowing) and light (glowing);
 nearer lines stronger. Glows and blooms are made once (a wide faint stroke under the line, a soft
 bitmap scaled), never a shadow or a filter.
 
-**The locker room (WEBSITE 32).** Few shapes, one weight: the room's edges, the alcoves (a dark
+**The locker room (WEBSITE 32, 34).** Few shapes, one weight: the room's edges, the alcoves (a dark
 fill and an outline each), a shirt and its number per alcove, the benches, the light strips, the
 floor. Drawn in the same world as the tunnel and the pitch, so its perspective is exact by
 construction; the camera moves through it, so it is drawn each frame rather than kept as a picture,
 and each alcove's lines go into one small path and one stroke (a few dozen draws in all). The
 strips' glow is a wide faint stroke under each, never a shadow. The alcoves' depth lines, the
 shirts' hangers and the floor's joints are detail: the first the quality governor drops.
+
+**The locker room's palette (WEBSITE 34).** The brand's family only, at the same cost (a style or
+a fill is a colour of the same table, `INK` in `src/motion/scene/world.ts`):
+
+| Part                            | Light                                                                              | Dark                                            |
+| ------------------------------- | ---------------------------------------------------------------------------------- | ----------------------------------------------- |
+| Walls and floor (the ground)    | warm clay `#cdb89c`                                                                | deep warm charcoal-brown `#100c09`              |
+| Shelves, benches, alcove frames | walnut `#68442a`                                                                   | walnut `#885e3e` at 70%                         |
+| Alcove interiors                | darker than the room                                                               | near black                                      |
+| Shirts                          | solid orange `#ff5a00`, cream numbers; one in four cream `#f4ead8`, orange numbers | the same, quieter (orange at 60%, cream at 50%) |
+| Light strips                    | a cream-white core, an orange glow                                                 | the core at 55%, the glow low                   |
+| The strips on the floor         | the same cream, faint                                                              | the same, fainter                               |
+
+The tunnel is near-black with orange light in both themes; the pitch a muted grass (`#b0bc9e` by
+day, `#080e09` by night). No flat grey anywhere in the drawing.
 
 **The match (WEBSITE 32, `src/motion/scene/match.ts`).** Positions from a short scripted pass
 sequence, not physics: a pass, a touch, the next pass; each team's shape leans toward the ball and
@@ -252,7 +267,7 @@ flicker and the blooms (1), then its detail: tiles, vents, nets, the stands' rib
 and the beams; the panels' colours then change once a stage (2), then half its resolution (3); after
 2 s under 18 ms it steps back. `walk-quality` in localStorage holds it (the tests).
 
-**Budgets.** 0 image bytes. The walk's chunk under 40 KB gzipped; the stills under 12 KB gzipped
+**Budgets.** 0 image bytes. The walk's chunk under 40 KB gzipped; the stills under 15 KB gzipped
 (render-blocking CSS). The canvas at the screen's size, at twice its density at most on a computer,
 1.5 on a phone: under 80 MB (2576 x 1449 at 2: 60 MB), plus a 128 px bloom and a 64 x 256 beam.
 60 fps on a computer, 45 or more on a phone at four times slower CPU. `tests/unit/journey.test.ts`
@@ -261,7 +276,19 @@ holds the world, the camera and the stills; `tests/e2e/motion.spec.ts` the rest.
 The panels' colours blend with the walk only where they show: the values go on the panels on the
 screen and the header, never on `<html>`, whose custom properties restyle every element of the
 page (about 27 ms on a fast computer, whatever the property); 60 steps over the walk. On a phone
-the colours change once, at each boundary.
+the colours change once, at each boundary. The field's palette starts where the drawing brightens
+out of the tunnel's mouth (0.515 of the walk, blended over 0.05; the locker room's ends at 0.22,
+blended over 0.088), so a panel is never still charcoal over the light pitch (WEBSITE 34).
+
+**The page above the drawing (WEBSITE 34).** The UI is always brighter than the drawing behind it:
+each panel's surface at least 1.3:1 (relative luminance, as WCAG counts it) over the mean of the
+canvas behind it, in every stage and both themes, as the page opens and through the tunnel's
+mouth. The drawing is dimmed in its own palette, never with a CSS filter or a scrim, so it costs
+nothing a frame: by day a deeper, calmer clay and grass under cream panels; by night a near-black
+ground, quieter lines, a low halo on the light strips, softer beams and a warm mid-tone crowd under
+charcoal panels. The accents stay: the side stands, the players, the orange strips and the bands.
+`tests/e2e/chrome.spec.ts` reads the canvas behind the panel nearest the middle at eight places
+along the walk, both themes, and checks the ratio.
 
 The cookie bar comes once the page is quiet: small, at the bottom, Essential only and Accept the
 same size. (The first visit's intro of WEBSITE 25 is gone: there is nothing to wait for.)
@@ -284,19 +311,26 @@ custom properties copied into `src/app/palette.css`, kept equal by `tests/unit/s
 panels pass them on to their cards, text accents, borders, buttons, chips and bands, and the header
 takes them too.
 
-| Palette    | The UI                                                                                                                   |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------ |
-| Cream      | `#f6efe3`, dark text `#0b0b0c`, muted `#4f463b`, orange (`#c44300`, small text `#9a3300`); bands orange and light orange |
-| Near-black | The tactics panel's `#0f0e0d`, cream text `#f6f1e8`, muted `#bdb5a8`, orange; bands orange and cream                     |
+| Palette  | The UI                                                                                                                                                |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Cream    | `#f6efe3`, dark text `#0b0b0c`, muted `#4f463b`, orange (`#c44300`, small text `#9a3300`); bands orange and light orange                              |
+| Charcoal | `#46403a` (softer cards `#4e4842`, `#524c46`), cream text `#f6f1e8`, muted `#d6cdc0`, orange `#ff7a33` (small text `#ffb47a`); bands orange and cream |
 
-The dark theme is near-black all the way. The light theme is cream, but in the tunnel, which is dark
-in both themes (WEBSITE 33), its panels are near-black too: into and out of the tunnel they blend in
+The dark theme is charcoal all the way. The light theme is cream, but in the tunnel, which is dark
+in both themes (WEBSITE 33), its panels are charcoal too: into and out of the tunnel they blend in
 the stage's steps (60 over the walk, written only on the panels on the screen and the header, never
-on `<html>`), the text pushed lighter or darker wherever a blend would put it under AA. The unit
-test checks AA (4.5:1 for text, 3:1 for outlines and large orange) for every stage in both themes,
-every blend in 100 steps and 500 points along the walk, and that no UI token is green; the header's
-text passes over its see-through bar on a black and a white pixel alike. The footer stays on its own
-dark base (below). The phones' screens inside the panels stay as they are.
+on `<html>`), the text pushed lighter or darker wherever a blend would put it under AA.
+
+**Why charcoal, not near-black (WEBSITE 34).** A panel must be 1.3:1 brighter than the drawing
+behind it, and the night drawing is near black: a near-black panel cannot be (`#0f0e0d` over pure
+black is 1.22:1). So the dark panels are a warm charcoal `#46403a` with a 1 px light border
+(`--st-panelEdge`, cream at 20%) and a soft orange glow (`box-shadow: 0 0 36px -14px`, orange at
+35%), and the header's bar is filled to 78% (`BAR_CLEAR`) so its text keeps AA over any pixel.
+
+The unit test checks AA (4.5:1 for text, 3:1 for outlines and large orange) for every stage in both
+themes, every blend in 100 steps and every step the walk shows, and that no UI token is green; the
+header's text passes over its see-through bar on a black and a white pixel alike. The footer stays
+on its own dark base (below). The phones' screens inside the panels stay as they are.
 
 ### Neutral
 
@@ -477,7 +511,7 @@ the panels (WEBSITE 32): the open gaps are the walk alone.
 
 **Bands (WEBSITE 33).** As on the tactics panel and its size: a band about 100 px thick (78 for a
 panel's second one), solid paint, never a tint: brand orange `#ff5a00` with thin ridges of lighter and
-darker orange, or the panel's second colour (cream on a near-black panel, a light orange on a cream
+darker orange, or the panel's second colour (cream on a charcoal panel, a light orange on a cream
 one, where cream would not show) with lighter ridges. Each sits half over its panel's edge, under
 the panel's content, so the half that shows lies in the padding and never covers a word: in a corner
 (`top-end`, `bottom-start`), along the bottom, or nearly upright along a side (`start`, `end`),
