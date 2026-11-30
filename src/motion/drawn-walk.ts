@@ -8,6 +8,7 @@ import {
   depthOf,
   FLOODS,
   GROUND,
+  GROUP,
   INK,
   type Ink,
   WIDTHS,
@@ -283,6 +284,8 @@ export function startDrawnWalk(canvas: HTMLCanvasElement, signal: AbortSignal): 
   }
 
   const styleInk: Ink[] = ['line', 'faint', 'accent', 'light'];
+  /** How wide a glow is, times its line: narrower on a phone, where a halo crowds the shapes. */
+  const glowWidth = phone ? 2.8 : 4.5;
 
   /**
    * The lines of one scene, each its own path, by style (orange over the rest). One path for many
@@ -296,23 +299,37 @@ export function startDrawnWalk(canvas: HTMLCanvasElement, signal: AbortSignal): 
       const glows = level === 0 && (style === STYLE.accent || style === STYLE.light);
       const lit = scene === SCENE.tunnel && style === STYLE.accent ? flicker : 1;
       const glow = 0.1 + 0.12 * (dark / STEPS);
-      for (let i = 0; i < lineCount; i++) {
-        const o = i * SHAPE;
-        if (lines[o + 2] !== scene || lines[o + 3] !== style) continue;
-        if ((level >= 2 && lines[o + 4] & 2) || !shows(i)) continue;
-        const alpha = weight * DEPTHS[depth[i]] * lit;
-        ctx.beginPath();
-        traceLine(cam, camera, lines[o], lines[o + 1], (lines[o + 4] & 1) === 1, ctx);
-        // A glow under what lights the way: the same line, wide and faint
+      // An object's lines (a locker door's vents, handle and plate) go in one small path
+      let open = -1;
+      let alpha = 0;
+      const finish = () => {
+        if (open < 0) return;
         if (glows) {
           ctx.globalAlpha = alpha * glow;
-          ctx.lineWidth = WIDTHS[style] * 4.5;
+          ctx.lineWidth = WIDTHS[style] * glowWidth;
           ctx.stroke();
         }
         ctx.globalAlpha = alpha;
         ctx.lineWidth = WIDTHS[style];
         ctx.stroke();
+        open = -1;
+      };
+      for (let i = 0; i < lineCount; i++) {
+        const o = i * SHAPE;
+        if (lines[o + 2] !== scene || lines[o + 3] !== style) continue;
+        if ((level >= 2 && lines[o + 4] & 2) || !shows(i)) continue;
+        const group = lines[o + 4] >> GROUP;
+        if (!group || group !== open) {
+          finish();
+          ctx.beginPath();
+          alpha = weight * DEPTHS[depth[i]] * lit;
+          open = group || 0;
+        }
+        traceLine(cam, camera, lines[o], lines[o + 1], (lines[o + 4] & 1) === 1, ctx);
+        // A line of its own is drawn at once
+        if (!group) finish();
       }
+      finish();
     }
     ctx.globalAlpha = 1;
   }

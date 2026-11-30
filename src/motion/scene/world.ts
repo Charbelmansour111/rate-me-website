@@ -101,18 +101,32 @@ export type World = {
 
 /** Five numbers a shape. */
 export const SHAPE = 5;
+/**
+ * A line's flags: 1 closed, 2 detail, and from this bit up the object it belongs to (a locker
+ * door's vents, handle and plate; a boot), whose lines are drawn as one small path.
+ */
+export const GROUP = 2;
 
 class Builder {
   points: number[] = [];
   lines: number[] = [];
   fills: number[] = [];
   scene: SceneIndex = 0;
+  /** The object the next lines belong to (0: none): drawn as one small path (`GROUP`). */
+  private current = 0;
+  private groups = 0;
+  group() {
+    this.current = ++this.groups;
+  }
+  ungroup() {
+    this.current = 0;
+  }
   private add(list: number[], pts: readonly V3[], kind: number, flags: number) {
     list.push(this.points.length / 3, pts.length, this.scene, kind, flags);
     for (const [x, y, z] of pts) this.points.push(x, y, z);
   }
   line(style: Style, pts: readonly V3[], { closed = false, detail = false } = {}) {
-    this.add(this.lines, pts, style, (closed ? 1 : 0) | (detail ? 2 : 0));
+    this.add(this.lines, pts, style, (closed ? 1 : 0) | (detail ? 2 : 0) | (this.current << GROUP));
   }
   fill(fill: Fill, pts: readonly V3[], { detail = false } = {}) {
     this.add(this.fills, pts, fill, detail ? 2 : 0);
@@ -149,6 +163,144 @@ const SHIRT: [number, number][] = [
   [0.14, 0],
   [0, 0.12],
   [-0.14, 0],
+];
+
+/** Shorts, 1 wide and 1 tall, the waistband at the top (v down). */
+const SHORTS: [number, number][] = [
+  [-0.5, 0],
+  [0.5, 0],
+  [0.56, 1],
+  [0.08, 1],
+  [0, 0.42],
+  [-0.08, 1],
+  [-0.56, 1],
+];
+/** A football boot side on, 0.55 long (u along it, v up). */
+const BOOT: [number, number][] = [
+  [0, 0],
+  [0.5, 0],
+  [0.55, 0.05],
+  [0.4, 0.09],
+  [0.24, 0.12],
+  [0.16, 0.22],
+  [0.02, 0.22],
+];
+/** A water bottle, 0.07 wide and 0.21 tall, standing (v up), and its cap. */
+const BOTTLE: [number, number][] = [
+  [-0.035, 0],
+  [0.035, 0],
+  [0.035, 0.18],
+  [0.02, 0.21],
+  [-0.02, 0.21],
+  [-0.035, 0.18],
+];
+const BOTTLE_CAP: [number, number][] = [
+  [-0.017, 0.21],
+  [0.017, 0.21],
+  [0.017, 0.245],
+  [-0.017, 0.245],
+];
+/** The digits as strokes in a box 0.6 wide and 1 tall (v down): a locker's number. */
+const DIGITS: [number, number][][][] = [
+  [
+    [
+      [0, 0],
+      [0.6, 0],
+      [0.6, 1],
+      [0, 1],
+      [0, 0],
+    ],
+  ],
+  [
+    [
+      [0.12, 0.18],
+      [0.3, 0],
+      [0.3, 1],
+    ],
+  ],
+  [
+    [
+      [0, 0],
+      [0.6, 0],
+      [0.6, 0.5],
+      [0, 0.5],
+      [0, 1],
+      [0.6, 1],
+    ],
+  ],
+  [
+    [
+      [0, 0],
+      [0.6, 0],
+      [0.6, 1],
+      [0, 1],
+    ],
+    [
+      [0.1, 0.5],
+      [0.6, 0.5],
+    ],
+  ],
+  [
+    [
+      [0, 0],
+      [0, 0.55],
+      [0.6, 0.55],
+    ],
+    [
+      [0.45, 0.25],
+      [0.45, 1],
+    ],
+  ],
+  [
+    [
+      [0.6, 0],
+      [0, 0],
+      [0, 0.5],
+      [0.6, 0.5],
+      [0.6, 1],
+      [0, 1],
+    ],
+  ],
+  [
+    [
+      [0.6, 0],
+      [0, 0],
+      [0, 1],
+      [0.6, 1],
+      [0.6, 0.5],
+      [0, 0.5],
+    ],
+  ],
+  [
+    [
+      [0, 0],
+      [0.6, 0],
+      [0.25, 1],
+    ],
+  ],
+  [
+    [
+      [0, 0],
+      [0.6, 0],
+      [0.6, 1],
+      [0, 1],
+      [0, 0],
+    ],
+    [
+      [0, 0.5],
+      [0.6, 0.5],
+    ],
+  ],
+  [
+    [
+      [0.6, 0.5],
+      [0, 0.5],
+      [0, 0],
+      [0.6, 0],
+      [0.6, 1],
+      [0, 1],
+    ],
+  ],
 ];
 
 /** A small random number generator, so the crowd's lights are the same on every visit. */
@@ -241,16 +393,23 @@ export function buildWorld(): World {
       { detail: true },
     );
   }
-  // The lockers: a row down each wall, 0.75 m each, some doors open with a shirt inside
+  // The lockers: a row down each wall, 0.75 m each, tall doors with vent slots, a handle and a
+  // number plate (numbers only); a few open with a kit inside; boots on top of some
   const front = 3.45;
   const lw = 0.75;
-  const bottom = 0.3;
-  const top = 2.4;
+  const bottom = 0.25;
+  const top = 2.25;
+  const cap = 2.45;
   const open: Record<number, number[]> = { [-1]: [12, 16], [1]: [10, 15] };
+  const booted: Record<number, number[]> = { [-1]: [9, 13, 17], [1]: [8, 12, 17] };
   for (const s of [-1, 1]) {
     const x = s * front;
     const from = roomFrom - 3.5;
     const to = door - 0.6;
+    // On this wall's plane: u along the wall as one reads it from the room, v down
+    const onWall =
+      (z: number, y: number) =>
+      (u: number, v: number): V3 => [x - s * 0.005, y - v, z - s * u];
     b.line(STYLE.line, [
       [x, bottom, from],
       [x, bottom, to],
@@ -259,27 +418,33 @@ export function buildWorld(): World {
       [x, top, from],
       [x, top, to],
     ]);
-    // The lockers' tops meet the wall
+    // The lockers' top: a shelf meeting the wall
+    b.line(STYLE.line, [
+      [x, cap, from],
+      [x, cap, to],
+    ]);
     b.line(
       STYLE.faint,
       [
-        [s * W, top + 0.25, from],
-        [s * W, top + 0.25, to],
+        [s * W, cap + 0.02, from],
+        [s * W, cap + 0.02, to],
       ],
       { detail: true },
     );
     b.line(STYLE.line, [
       [x, bottom, to],
-      [x, top, to],
-      [s * W, top + 0.25, to],
+      [x, cap, to],
+      [s * W, cap, to],
     ]);
     for (let i = 0; from + i * lw < to - 0.01; i++) {
       const z0 = from + i * lw;
       const z1 = Math.min(to, z0 + lw);
+      const mid = (z0 + z1) / 2;
       b.line(STYLE.line, [
         [x, bottom, z0],
-        [x, top, z0],
+        [x, cap, z0],
       ]);
+      b.group();
       if (open[s].includes(i)) {
         // The door swung into the room, on its hinge at its near edge
         const a = 1.15;
@@ -295,46 +460,99 @@ export function buildWorld(): World {
           ],
           { closed: true },
         );
-        // A shirt on its hook at the back of the locker
+        // A kit on its hook at the back of the locker: the shirt, the shorts under it
         const back = s * (W - 0.05);
-        const shirt = placed(SHIRT, (u, v) => [back, 2.15 - v * 0.62, (z0 + z1) / 2 + u * 0.5]);
-        b.line(i % 2 ? STYLE.line : STYLE.accent, shirt);
+        b.line(
+          i % 2 ? STYLE.line : STYLE.accent,
+          placed(SHIRT, (u, v) => [back, 2.05 - v * 0.62, mid + u * 0.5]),
+        );
+        b.line(
+          STYLE.line,
+          placed(SHORTS, (u, v) => [back, 1.32 - v * 0.38, mid + u * 0.4]),
+          { closed: true },
+        );
         b.line(
           STYLE.faint,
           [
-            [back, 2.15, (z0 + z1) / 2],
-            [back, 2.3, (z0 + z1) / 2],
+            [back, 2.05, mid],
+            [back, 2.2, mid],
           ],
           { detail: true },
         );
       } else {
-        // Vents and a handle
-        for (const v of [2.12, 2.2, 2.28]) {
+        // Four vent slots, a handle, a number plate with its number
+        for (const v of [2.0, 2.06, 2.12, 2.18]) {
           b.line(
             STYLE.faint,
             [
-              [x, v, z0 + 0.18],
-              [x, v, z1 - 0.18],
+              [x, v, z0 + 0.2],
+              [x, v, z1 - 0.2],
             ],
             { detail: true },
           );
         }
+        const free = s < 0 ? z0 + 0.1 : z1 - 0.1;
         b.line(
-          STYLE.faint,
+          STYLE.line,
           [
-            [x, 1.25, z1 - 0.12],
-            [x, 1.5, z1 - 0.12],
+            [x, 1.1, free],
+            [x, 1.32, free],
           ],
           { detail: true },
         );
+        const plate = onWall(mid, 1.86);
+        // Beside an open locker its door would stand in front of the plate: none there
+        const nextOpen = open[s].includes(i + 1) || open[s].includes(i - 1);
+        if (!nextOpen) {
+          b.line(
+            STYLE.faint,
+            [plate(-0.09, -0.05), plate(0.09, -0.05), plate(0.09, 0.05), plate(-0.09, 0.05)],
+            { closed: true, detail: true },
+          );
+        }
+        const number = nextOpen ? '' : String(i * 2 + (s < 0 ? 1 : 2));
+        number.split('').forEach((digit, k) => {
+          const at = (k - (number.length - 1) / 2) * 0.05;
+          for (const stroke of DIGITS[Number(digit)]) {
+            b.line(
+              STYLE.line,
+              stroke.map(([u, v]) => plate(at + (u - 0.3) * 0.055, (v - 0.5) * 0.065)),
+              { detail: true },
+            );
+          }
+        });
       }
+      // A pair of boots on the shelf above
+      if (booted[s].includes(i)) {
+        for (const shift of [-0.13, 0.11]) {
+          b.line(
+            STYLE.line,
+            placed(BOOT, (u, v) => [x + s * 0.12, cap + v * 0.6, mid + s * (shift + u * 0.5)]),
+            { closed: true, detail: true },
+          );
+        }
+      }
+      b.ungroup();
     }
   }
-  // The bench down the middle, into the depth
+  // Under the ceiling's light strips, their reflections in the floor: a long faint streak each
+  for (const x of [-1.6, 1.6]) {
+    for (let z = roomFrom - 3; z < door - 1; z += 3) {
+      b.line(
+        STYLE.faint,
+        [
+          [x, 0, z + 0.3],
+          [x, 0, z + 1.9],
+        ],
+        { detail: true },
+      );
+    }
+  }
+  // The wooden bench down the middle, into the depth: its planks, its legs
   const bw = 0.32;
   const seat = 0.45;
   const b0 = roomFrom - 1;
-  const b1 = door - 2.2;
+  const b1 = door - 2.4;
   b.line(
     STYLE.line,
     [
@@ -345,14 +563,20 @@ export function buildWorld(): World {
     ],
     { closed: true },
   );
-  b.line(
-    STYLE.faint,
-    [
-      [-bw, seat - 0.06, b0],
-      [bw, seat - 0.06, b0],
-    ],
-    { detail: true },
-  );
+  for (const x of [-0.11, 0.11]) {
+    b.line(
+      STYLE.faint,
+      [
+        [x, seat, b0],
+        [x, seat, b1],
+      ],
+      { detail: true },
+    );
+  }
+  b.line(STYLE.line, [
+    [-bw, seat - 0.07, b1],
+    [bw, seat - 0.07, b1],
+  ]);
   for (let z = b0 + 0.3; z < b1; z += 2.2) {
     for (const x of [-bw + 0.06, bw - 0.06]) {
       b.line(STYLE.line, [
@@ -360,6 +584,74 @@ export function buildWorld(): World {
         [x, 0, z],
       ]);
     }
+  }
+  // Under it, and round it: boots, water bottles, a bag of balls, cones (all facing the room)
+  const facing =
+    (cx: number, cy: number, cz: number, scale: number) =>
+    (u: number, v: number): V3 => [cx + u * scale, cy + v * scale, cz];
+  for (const [cx, cz] of [
+    [-0.12, 1.2],
+    [0.1, 3.6],
+  ]) {
+    b.group();
+    for (const shift of [-0.14, 0.12]) {
+      b.line(STYLE.line, placed(BOOT, facing(cx + shift, 0, cz, 0.5)), { closed: true });
+    }
+    b.ungroup();
+  }
+  for (const [cx, cz] of [
+    [0.55, 0.4],
+    [0.68, 0.6],
+    [-0.6, 4.4],
+  ]) {
+    b.group();
+    b.line(STYLE.line, placed(BOTTLE, facing(cx, 0, cz, 1)), { closed: true });
+    b.line(STYLE.accent, placed(BOTTLE_CAP, facing(cx, 0, cz, 1)), { closed: true });
+    b.ungroup();
+  }
+  {
+    // The ball bag at the bench's far end: a net round three balls, its drawstring
+    const at = facing(1.05, 0, b1 + 0.3, 1);
+    b.group();
+    b.line(
+      STYLE.line,
+      Array.from({ length: 25 }, (_, k) => {
+        const t = (k / 24) * Math.PI * 2;
+        return at(Math.cos(t) * 0.34, 0.36 + Math.sin(t) * 0.36);
+      }),
+    );
+    for (const [u, v] of [
+      [-0.13, 0.2],
+      [0.13, 0.22],
+      [0, 0.45],
+    ]) {
+      b.line(
+        STYLE.faint,
+        Array.from({ length: 13 }, (_, k) => {
+          const t = (k / 12) * Math.PI * 2;
+          return at(u + Math.cos(t) * 0.12, v + Math.sin(t) * 0.12);
+        }),
+        { detail: true },
+      );
+    }
+    // The net: rows across, each as wide as the bag at its height
+    for (const v of [0.14, 0.36, 0.58]) {
+      const half = Math.sqrt(Math.max(0, 0.36 ** 2 - (v - 0.36) ** 2)) * 0.94;
+      b.line(STYLE.faint, [at(-half, v), at(half, v)], { detail: true });
+    }
+    b.line(STYLE.accent, [at(-0.08, 0.72), at(0, 0.86), at(0.08, 0.72)]);
+    b.ungroup();
+  }
+  for (const [cx, cz] of [
+    [-1.7, 2.2],
+    [-1.4, 4.6],
+    [2.1, 3.2],
+  ]) {
+    const at = facing(cx, 0, cz, 1);
+    b.group();
+    b.line(STYLE.accent, [at(-0.13, 0.03), at(-0.03, 0.32), at(0.03, 0.32), at(0.13, 0.03)]);
+    b.line(STYLE.accent, [at(-0.17, 0), at(0.17, 0)]);
+    b.ungroup();
   }
   // The ceiling's light strips
   for (const x of [-1.6, 1.6]) {
@@ -376,7 +668,7 @@ export function buildWorld(): World {
       ]);
     }
   }
-  // The tactics board on the end wall, left of the door: a pitch, two teams, a pass
+  // The tactics board on the end wall, left of the door: a pitch, a formation (4-3-3), two runs
   const bz = door - 0.02;
   const bx0 = -3.55;
   const bx1 = -1.45;
@@ -385,49 +677,74 @@ export function buildWorld(): World {
   const onBoard = (u: number, v: number): V3 => [bx0 + u * (bx1 - bx0), by1 - v * (by1 - by0), bz];
   const box = (u0: number, v0: number, u1: number, v1: number) =>
     [onBoard(u0, v0), onBoard(u1, v0), onBoard(u1, v1), onBoard(u0, v1)] as V3[];
-  b.line(STYLE.line, box(0, 0, 1, 1), { closed: true });
-  b.line(STYLE.faint, box(0.06, 0.08, 0.94, 0.92), { closed: true });
-  b.line(STYLE.faint, [onBoard(0.06, 0.5), onBoard(0.94, 0.5)]);
-  b.line(STYLE.faint, box(0.32, 0.08, 0.68, 0.24));
-  b.line(STYLE.faint, box(0.32, 0.92, 0.68, 0.76));
   const ring = (u: number, v: number, r: number, steps = 14) =>
     Array.from({ length: steps + 1 }, (_, i) => {
       const t = (i / steps) * Math.PI * 2;
       return onBoard(u + Math.cos(t) * r * 0.62, v + Math.sin(t) * r);
     });
-  b.line(STYLE.faint, ring(0.5, 0.5, 0.1, 20));
+  b.group();
+  b.line(STYLE.line, box(0, 0, 1, 1), { closed: true });
+  b.line(STYLE.faint, box(0.06, 0.08, 0.94, 0.92), { closed: true });
+  b.line(STYLE.faint, [onBoard(0.06, 0.5), onBoard(0.94, 0.5)]);
+  b.line(STYLE.faint, box(0.32, 0.08, 0.68, 0.22));
+  b.line(STYLE.faint, box(0.32, 0.92, 0.68, 0.78));
+  b.line(STYLE.faint, ring(0.5, 0.5, 0.09, 20));
+  b.ungroup();
+  b.group();
   for (const [u, v] of [
-    [0.3, 0.66],
-    [0.55, 0.72],
-    [0.72, 0.4],
+    [0.5, 0.86],
+    [0.2, 0.72],
+    [0.4, 0.74],
+    [0.6, 0.74],
+    [0.8, 0.72],
+    [0.3, 0.6],
+    [0.5, 0.56],
+    [0.7, 0.6],
+    [0.22, 0.38],
+    [0.5, 0.32],
+    [0.78, 0.38],
   ]) {
-    b.line(STYLE.line, ring(u, v, 0.045, 10));
+    b.line(STYLE.line, ring(u, v, 0.032, 10));
   }
-  for (const [u, v] of [
-    [0.42, 0.5],
-    [0.62, 0.32],
-  ]) {
-    b.line(STYLE.line, [onBoard(u - 0.03, v - 0.05), onBoard(u + 0.03, v + 0.05)]);
-    b.line(STYLE.line, [onBoard(u + 0.03, v - 0.05), onBoard(u - 0.03, v + 0.05)]);
-  }
-  const pass = Array.from({ length: 11 }, (_, i) => {
-    const t = i / 10;
-    const [u0, v0, cu, cv, u1, v1] = [0.3, 0.66, 0.36, 0.3, 0.72, 0.4];
-    return onBoard(
-      (1 - t) ** 2 * u0 + 2 * (1 - t) * t * cu + t * t * u1,
-      (1 - t) ** 2 * v0 + 2 * (1 - t) * t * cv + t * t * v1,
+  b.ungroup();
+  b.group();
+  b.line(STYLE.accent, [onBoard(0.22, 0.34), onBoard(0.3, 0.2), onBoard(0.42, 0.14)]);
+  b.line(STYLE.accent, [onBoard(0.37, 0.12), onBoard(0.42, 0.14), onBoard(0.39, 0.19)]);
+  b.line(STYLE.accent, [onBoard(0.78, 0.34), onBoard(0.66, 0.22)]);
+  b.line(STYLE.accent, [onBoard(0.66, 0.27), onBoard(0.66, 0.22), onBoard(0.71, 0.22)]);
+  b.ungroup();
+  {
+    // Over the door, a clock
+    const c = (u: number, v: number): V3 => [u, 2.66 + v, bz];
+    b.group();
+    b.line(
+      STYLE.line,
+      Array.from({ length: 29 }, (_, k) => {
+        const t = (k / 28) * Math.PI * 2;
+        return c(Math.cos(t) * 0.17, Math.sin(t) * 0.17);
+      }),
     );
-  });
-  b.line(STYLE.accent, pass);
-  b.line(STYLE.accent, [onBoard(0.66, 0.36), onBoard(0.72, 0.4), onBoard(0.66, 0.44)]);
-  // Right of the door: two shirts on their hooks
+    for (let k = 0; k < 12; k++) {
+      const t = (k / 12) * Math.PI * 2;
+      b.line(
+        STYLE.faint,
+        [c(Math.cos(t) * 0.13, Math.sin(t) * 0.13), c(Math.cos(t) * 0.155, Math.sin(t) * 0.155)],
+        { detail: true },
+      );
+    }
+    b.line(STYLE.line, [c(0, 0.1), c(0, 0), c(0.07, -0.04)]);
+    b.ungroup();
+  }
+  // Right of the door: three plain shirts on a rail of hooks
+  b.group();
   for (const [cx, style] of [
-    [1.75, STYLE.accent],
-    [3.0, STYLE.line],
+    [1.6, STYLE.line],
+    [2.45, STYLE.accent],
+    [3.3, STYLE.line],
   ] as const) {
     b.line(
       style,
-      placed(SHIRT, (u, v) => [cx + u * 0.85, 2.3 - v * 0.95, bz]),
+      placed(SHIRT, (u, v) => [cx + u * 0.72, 2.3 - v * 0.82, bz]),
     );
     b.line(
       STYLE.faint,
@@ -438,14 +755,11 @@ export function buildWorld(): World {
       { detail: true },
     );
   }
-  b.line(
-    STYLE.faint,
-    [
-      [1.2, 2.45, bz],
-      [3.6, 2.45, bz],
-    ],
-    { detail: true },
-  );
+  b.line(STYLE.line, [
+    [1.15, 2.45, bz],
+    [3.75, 2.45, bz],
+  ]);
+  b.ungroup();
 
   // --- The tunnel: 3.6 m wide, its top corners cut, rings every 2.5 m, lights streaking past ---
   b.scene = SCENE.tunnel;
@@ -746,7 +1060,7 @@ export type Camera = {
  * goal, and on over the box toward the centre circle for the rest of the page.
  */
 const KEYS: { at: number; pose: [number, number, number, number, number] }[] = [
-  { at: 0, pose: [0, 1.6, -2.6, 0.02, 0] },
+  { at: 0, pose: [0, 1.6, -2.6, 0, 0] },
   { at: 0.12, pose: [0, 1.6, 4.2, 0.0, 0] },
   { at: 0.2, pose: [0, 1.55, 10.5, 0, 0] },
   { at: 0.5, pose: [0, 1.55, 37, 0, 0] },
