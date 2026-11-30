@@ -49,44 +49,76 @@
 }
 
 /*
- * The panels over the walk (src/app/journey.css) take their colours from the part of the walk
- * behind them: warm light in the locker room, charcoal in the tunnel, pitch green on the field.
+ * The panels over the walk (src/app/journey.css): one palette per theme in every part of the page
+ * (WEBSITE 32), cream in the light theme, the tactics panel's near-black in the dark; no green.
  * The values come from src/config/stages.ts (the block below is a copy, checked by
  * tests/unit/stages.test.ts); src/motion/stages.ts blends them as the walk is scrubbed.
  */
 :root {
-  --st-surface: #0f0e0d;
-  --st-soft: #1a1815;
-  --st-softer: #23201c;
-  --st-text: #f6f1e8;
-  --st-muted: #bdb5a8;
-  --st-accent: #ff5a00;
-  --st-accent-text: #ff8a3d;
-  --st-line: #34302a;
-  --st-edge: #857d70;
-  --st-chalk: #3a362f;
-  --st-pitch-line: #ff5a00;
-  --st-panel-edge: #ff5a004d;
-  --st-glow: #ff5a0080;
-  --st-danger: #ffb4ab;
-}
-[data-stage='locker'] {
-  --st-surface: #f2e8d9;
-  --st-soft: #e8dbc6;
-  --st-softer: #ddccb2;
+  --st-surface: #f6efe3;
+  --st-soft: #ede3d3;
+  --st-softer: #e3d6c2;
   --st-text: #0b0b0c;
   --st-muted: #4f463b;
   --st-accent: #c44300;
   --st-accent-text: #9a3300;
-  --st-line: #cfc0a7;
+  --st-line: #d6c9b3;
   --st-edge: #75695a;
-  --st-chalk: #c3b193;
+  --st-chalk: #c9b99f;
   --st-pitch-line: #0b0b0c;
-  --st-panel-edge: #5b6168;
+  --st-panel-edge: #0b0b0c;
+  --st-glow: #ff5a0066;
+  --st-danger: #a3221b;
+}
+[data-stage='locker'] {
+  --st-surface: #f6efe3;
+  --st-soft: #ede3d3;
+  --st-softer: #e3d6c2;
+  --st-text: #0b0b0c;
+  --st-muted: #4f463b;
+  --st-accent: #c44300;
+  --st-accent-text: #9a3300;
+  --st-line: #d6c9b3;
+  --st-edge: #75695a;
+  --st-chalk: #c9b99f;
+  --st-pitch-line: #0b0b0c;
+  --st-panel-edge: #0b0b0c;
   --st-glow: #ff5a0066;
   --st-danger: #a3221b;
 }
 [data-stage='tunnel'] {
+  --st-surface: #f6efe3;
+  --st-soft: #ede3d3;
+  --st-softer: #e3d6c2;
+  --st-text: #0b0b0c;
+  --st-muted: #4f463b;
+  --st-accent: #c44300;
+  --st-accent-text: #9a3300;
+  --st-line: #d6c9b3;
+  --st-edge: #75695a;
+  --st-chalk: #c9b99f;
+  --st-pitch-line: #0b0b0c;
+  --st-panel-edge: #0b0b0c;
+  --st-glow: #ff5a0066;
+  --st-danger: #a3221b;
+}
+[data-stage='field'] {
+  --st-surface: #f6efe3;
+  --st-soft: #ede3d3;
+  --st-softer: #e3d6c2;
+  --st-text: #0b0b0c;
+  --st-muted: #4f463b;
+  --st-accent: #c44300;
+  --st-accent-text: #9a3300;
+  --st-line: #d6c9b3;
+  --st-edge: #75695a;
+  --st-chalk: #c9b99f;
+  --st-pitch-line: #0b0b0c;
+  --st-panel-edge: #0b0b0c;
+  --st-glow: #ff5a0066;
+  --st-danger: #a3221b;
+}
+:root[data-theme='dark'] {
   --st-surface: #0f0e0d;
   --st-soft: #1a1815;
   --st-softer: #23201c;
@@ -102,84 +134,52 @@
   --st-glow: #ff5a0080;
   --st-danger: #ffb4ab;
 }
-[data-stage='field'] {
-  --st-surface: #0b2a1c;
-  --st-soft: #103424;
-  --st-softer: #163f2d;
-  --st-text: #ffffff;
-  --st-muted: #bdd4c6;
-  --st-accent: #ff5a00;
-  --st-accent-text: #ffb07a;
-  --st-line: #24503c;
-  --st-edge: #7ea892;
-  --st-chalk: #2c5c46;
-  --st-pitch-line: #fbf6ea;
-  --st-panel-edge: #fbf6ea59;
-  --st-glow: #ff5a0066;
-  --st-danger: #ffb4ab;
-}
-:root[data-theme='dark'] {
-  --st-surface: #0b0a09;
-  --st-soft: #15130f;
-  --st-softer: #1e1b17;
-  --st-text: #f6f1e8;
-  --st-muted: #b9b1a4;
-  --st-accent: #ff5a00;
-  --st-accent-text: #ff8a3d;
-  --st-line: #2e2a25;
-  --st-edge: #847c6f;
-  --st-chalk: #36322c;
-  --st-pitch-line: #ff5a00;
-  --st-panel-edge: #ff5a0066;
-  --st-glow: #ff5a0099;
-  --st-danger: #ffb4ab;
-}
 :root[data-theme='dark'] [data-stage='locker'] {
-  --st-surface: #1b1814;
-  --st-soft: #241f1a;
-  --st-softer: #2d2721;
-  --st-text: #ffffff;
-  --st-muted: #c4b8a6;
+  --st-surface: #0f0e0d;
+  --st-soft: #1a1815;
+  --st-softer: #23201c;
+  --st-text: #f6f1e8;
+  --st-muted: #bdb5a8;
   --st-accent: #ff5a00;
   --st-accent-text: #ff8a3d;
-  --st-line: #3b342c;
-  --st-edge: #8d8273;
-  --st-chalk: #433b31;
-  --st-pitch-line: #ff8a3d;
-  --st-panel-edge: #a3998a59;
-  --st-glow: #ff5a0066;
+  --st-line: #34302a;
+  --st-edge: #857d70;
+  --st-chalk: #3a362f;
+  --st-pitch-line: #ff5a00;
+  --st-panel-edge: #ff5a004d;
+  --st-glow: #ff5a0080;
   --st-danger: #ffb4ab;
 }
 :root[data-theme='dark'] [data-stage='tunnel'] {
-  --st-surface: #0b0a09;
-  --st-soft: #15130f;
-  --st-softer: #1e1b17;
+  --st-surface: #0f0e0d;
+  --st-soft: #1a1815;
+  --st-softer: #23201c;
   --st-text: #f6f1e8;
-  --st-muted: #b9b1a4;
+  --st-muted: #bdb5a8;
   --st-accent: #ff5a00;
   --st-accent-text: #ff8a3d;
-  --st-line: #2e2a25;
-  --st-edge: #847c6f;
-  --st-chalk: #36322c;
+  --st-line: #34302a;
+  --st-edge: #857d70;
+  --st-chalk: #3a362f;
   --st-pitch-line: #ff5a00;
-  --st-panel-edge: #ff5a0066;
-  --st-glow: #ff5a0099;
+  --st-panel-edge: #ff5a004d;
+  --st-glow: #ff5a0080;
   --st-danger: #ffb4ab;
 }
 :root[data-theme='dark'] [data-stage='field'] {
-  --st-surface: #0a2318;
-  --st-soft: #0f2c20;
-  --st-softer: #153627;
-  --st-text: #ffffff;
-  --st-muted: #b6cbbd;
+  --st-surface: #0f0e0d;
+  --st-soft: #1a1815;
+  --st-softer: #23201c;
+  --st-text: #f6f1e8;
+  --st-muted: #bdb5a8;
   --st-accent: #ff5a00;
-  --st-accent-text: #ffad73;
-  --st-line: #1f4433;
-  --st-edge: #77a08a;
-  --st-chalk: #275240;
-  --st-pitch-line: #f6f1e3;
-  --st-panel-edge: #f6f1e34d;
-  --st-glow: #ff5a0066;
+  --st-accent-text: #ff8a3d;
+  --st-line: #34302a;
+  --st-edge: #857d70;
+  --st-chalk: #3a362f;
+  --st-pitch-line: #ff5a00;
+  --st-panel-edge: #ff5a004d;
+  --st-glow: #ff5a0080;
   --st-danger: #ffb4ab;
 }
 

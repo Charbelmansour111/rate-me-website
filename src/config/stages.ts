@@ -3,9 +3,8 @@ import { contrast, mix, over, readable } from '@/lib/color';
 import { stageBlend, stageRanges, type StageId } from './journey.config';
 
 /**
- * The panels' colours for each part of the walk. Locker room: warm light surfaces, black lines,
- * orange accents. Tunnel: charcoal, warm white text, orange lines. Field: deep pitch green, white
- * pitch lines, orange for actions. The orange buttons are the same everywhere (src/app/palette.css).
+ * The panels' colours, the same in every part of the walk (WEBSITE 32: the scenes tint only the
+ * drawing behind the page). The orange buttons are the same everywhere (src/app/palette.css).
  *
  * Each token becomes a CSS custom property `--st-<name>`; `.panel` and the header read them. Text
  * tokens are checked for AA on every stage and on every in-between mix (tests/unit/palette.test.ts).
@@ -35,111 +34,46 @@ export type StageTokens = {
 export type Theme = 'light' | 'dark';
 
 /**
- * Each part's palette, from the scene drawn behind it (WEBSITE 31), in each theme. Locker room:
- * warm wood and steel with orange; tunnel: deep dark with an orange glow; field: pitch green, cream
- * and orange. The light theme's locker room is a pale wood; the dark theme's a dark oak.
+ * The UI's one palette per theme (WEBSITE 32): the scenes tint only the drawing behind the page,
+ * never the panels, the form, the cards, the header or the footer. Light: cream, dark text,
+ * orange. Dark: the tactics panel's near-black, cream text, orange. No green anywhere in the UI.
  */
+const UI_LIGHT: StageTokens = {
+  surface: '#f6efe3',
+  soft: '#ede3d3',
+  softer: '#e3d6c2',
+  text: '#0b0b0c',
+  muted: '#4f463b',
+  accent: '#c44300',
+  accentText: '#9a3300',
+  line: '#d6c9b3',
+  edge: '#75695a',
+  chalk: '#c9b99f',
+  pitchLine: '#0b0b0c',
+  panelEdge: '#0b0b0c',
+  glow: '#ff5a0066',
+  danger: '#a3221b',
+};
+const UI_DARK: StageTokens = {
+  surface: '#0f0e0d',
+  soft: '#1a1815',
+  softer: '#23201c',
+  text: '#f6f1e8',
+  muted: '#bdb5a8',
+  accent: '#ff5a00',
+  accentText: '#ff8a3d',
+  line: '#34302a',
+  edge: '#857d70',
+  chalk: '#3a362f',
+  pitchLine: '#ff5a00',
+  panelEdge: '#ff5a004d',
+  glow: '#ff5a0080',
+  danger: '#ffb4ab',
+};
+/** Each part of the page in each theme: the same UI palette in every part. */
 export const stagePalettes: Record<Theme, Record<StageId, StageTokens>> = {
-  light: {
-    locker: {
-      surface: '#f2e8d9',
-      soft: '#e8dbc6',
-      softer: '#ddccb2',
-      text: '#0b0b0c',
-      muted: '#4f463b',
-      accent: '#c44300',
-      accentText: '#9a3300',
-      line: '#cfc0a7',
-      edge: '#75695a',
-      chalk: '#c3b193',
-      pitchLine: '#0b0b0c',
-      panelEdge: '#5b6168',
-      glow: '#ff5a0066',
-      danger: '#a3221b',
-    },
-    tunnel: {
-      surface: '#0f0e0d',
-      soft: '#1a1815',
-      softer: '#23201c',
-      text: '#f6f1e8',
-      muted: '#bdb5a8',
-      accent: '#ff5a00',
-      accentText: '#ff8a3d',
-      line: '#34302a',
-      edge: '#857d70',
-      chalk: '#3a362f',
-      pitchLine: '#ff5a00',
-      panelEdge: '#ff5a004d',
-      glow: '#ff5a0080',
-      danger: '#ffb4ab',
-    },
-    field: {
-      surface: '#0b2a1c',
-      soft: '#103424',
-      softer: '#163f2d',
-      text: '#ffffff',
-      muted: '#bdd4c6',
-      accent: '#ff5a00',
-      accentText: '#ffb07a',
-      line: '#24503c',
-      edge: '#7ea892',
-      chalk: '#2c5c46',
-      pitchLine: '#fbf6ea',
-      panelEdge: '#fbf6ea59',
-      glow: '#ff5a0066',
-      danger: '#ffb4ab',
-    },
-  },
-  dark: {
-    locker: {
-      surface: '#1b1814',
-      soft: '#241f1a',
-      softer: '#2d2721',
-      text: '#ffffff',
-      muted: '#c4b8a6',
-      accent: '#ff5a00',
-      accentText: '#ff8a3d',
-      line: '#3b342c',
-      edge: '#8d8273',
-      chalk: '#433b31',
-      pitchLine: '#ff8a3d',
-      panelEdge: '#a3998a59',
-      glow: '#ff5a0066',
-      danger: '#ffb4ab',
-    },
-    tunnel: {
-      surface: '#0b0a09',
-      soft: '#15130f',
-      softer: '#1e1b17',
-      text: '#f6f1e8',
-      muted: '#b9b1a4',
-      accent: '#ff5a00',
-      accentText: '#ff8a3d',
-      line: '#2e2a25',
-      edge: '#847c6f',
-      chalk: '#36322c',
-      pitchLine: '#ff5a00',
-      panelEdge: '#ff5a0066',
-      glow: '#ff5a0099',
-      danger: '#ffb4ab',
-    },
-    field: {
-      surface: '#0a2318',
-      soft: '#0f2c20',
-      softer: '#153627',
-      text: '#ffffff',
-      muted: '#b6cbbd',
-      accent: '#ff5a00',
-      accentText: '#ffad73',
-      line: '#1f4433',
-      edge: '#77a08a',
-      chalk: '#275240',
-      pitchLine: '#f6f1e3',
-      panelEdge: '#f6f1e34d',
-      glow: '#ff5a0066',
-      danger: '#ffb4ab',
-    },
-  },
+  light: { locker: UI_LIGHT, tunnel: UI_LIGHT, field: UI_LIGHT },
+  dark: { locker: UI_DARK, tunnel: UI_DARK, field: UI_DARK },
 };
 /** The light theme's palettes (the default). */
 export const stageColors = stagePalettes.light;
@@ -169,7 +103,8 @@ export function stageAt(p: number, theme: Theme = 'light'): StageTokens {
     const span =
       stageBlend *
       Math.min(stageRanges[a].to - stageRanges[a].from, stageRanges[b].to - stageRanges[b].from);
-    if (p < edge - span / 2) return colours[a];
+    // One palette on both sides of the boundary: nothing to blend
+    if (colours[a] === colours[b] || p < edge - span / 2) return colours[a];
     if (p <= edge + span / 2) {
       const x = (p - (edge - span / 2)) / span;
       return blend(colours[a], colours[b], x * x * (3 - 2 * x));

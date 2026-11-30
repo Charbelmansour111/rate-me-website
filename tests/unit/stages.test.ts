@@ -7,7 +7,6 @@ import {
   blend,
   STAGES,
   stageAt,
-  stageColors,
   stageCss,
   stagePalettes,
   worstOn,
@@ -27,13 +26,33 @@ describe('stages follow the walk', () => {
     expect(stageFrames(381)).toEqual({ locker: 0, tunnel: 84, field: 224 });
     expect(stageFrames(191)).toEqual({ locker: 0, tunnel: 42, field: 112 });
   });
-  it('each stage holds its own colours away from the boundaries, and blends across them', () => {
-    expect(stageAt(0)).toEqual(stageColors.locker);
-    expect(stageAt(0.4)).toEqual(stageColors.tunnel);
-    expect(stageAt(1)).toEqual(stageColors.field);
-    // Half way across a boundary: neither stage
-    expect(stageAt(0.22).surface).not.toBe(stageColors.locker.surface);
-    expect(stageAt(0.22).surface).not.toBe(stageColors.tunnel.surface);
+  it('the UI has one palette per theme, the same in every part of the walk (WEBSITE 32)', () => {
+    for (const theme of ['light', 'dark'] as const) {
+      const first = stageAt(0, theme);
+      for (let k = 0; k <= 100; k++) expect(stageAt(k / 100, theme)).toBe(first);
+    }
+    expect(stageAt(0, 'light').surface).not.toBe(stageAt(0, 'dark').surface);
+  });
+  it('no green anywhere in the UI palettes', () => {
+    const hue = (hex: string) => {
+      const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+      const max = Math.max(r, g, b);
+      const min = Math.min(r, g, b);
+      if (max - min < 0.04) return -1;
+      const h =
+        max === r
+          ? ((g - b) / (max - min)) % 6
+          : max === g
+            ? (b - r) / (max - min) + 2
+            : (r - g) / (max - min) + 4;
+      return (h * 60 + 360) % 360;
+    };
+    for (const theme of ['light', 'dark'] as const) {
+      for (const [name, value] of Object.entries(stageAt(0.8, theme))) {
+        const h = hue(value.slice(0, 7));
+        expect(h > 75 && h < 165, `${theme} ${name} ${value}`).toBe(false);
+      }
+    }
   });
   it('the CSS in palette.css is the same as the colours here', () => {
     expect(css.replace(/\r/g, '')).toContain(stageCss());

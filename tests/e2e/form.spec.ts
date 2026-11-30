@@ -106,7 +106,16 @@ test('the 18+ consent is a small checkbox: labelled, required, with a visible fo
   // The text is its label: clicking it ticks the box, a second click clears it
   await page.locator('label[for="f-consent"]').click({ position: { x: 4, y: 4 } });
   await expect(box).toBeChecked();
-  await expect(box).toHaveCSS('background-color', 'rgb(255, 90, 0)');
+  // Filled with the panel's orange (WEBSITE 32: one UI palette, its orange 3:1 on cream)
+  const accent = await box.evaluate((el) => {
+    const probe = document.createElement('span');
+    probe.style.color = getComputedStyle(el).getPropertyValue('--accent');
+    el.parentElement!.append(probe);
+    const colour = getComputedStyle(probe).color;
+    probe.remove();
+    return colour;
+  });
+  await expect(box).toHaveCSS('background-color', accent);
   await box.press('Space');
   await expect(box).not.toBeChecked();
   // A keyboard user sees where they are
