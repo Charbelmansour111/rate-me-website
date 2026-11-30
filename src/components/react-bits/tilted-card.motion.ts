@@ -20,7 +20,10 @@ export function startTilts(signal: AbortSignal) {
   if (!matchMedia('(hover: hover) and (pointer: fine)').matches) return;
   const root = document.documentElement;
   for (const card of document.querySelectorAll<HTMLElement>('[data-tilt]')) {
-    gsap.set(card, { transformPerspective: 900 });
+    // Here (WEBSITE 35): the 3D turn only while the mouse is on it, as a card with a 3D transform
+    // is a compositor layer of its own, and the page's layers are rebuilt round it as it scrolls by
+    let turning = false;
+    let settle: gsap.core.Tween | undefined;
     const follow = { duration: 0.6, ease: 'power3.out' };
     const turnX = gsap.quickTo(card, 'rotationX', follow);
     const turnY = gsap.quickTo(card, 'rotationY', follow);
@@ -38,6 +41,9 @@ export function startTilts(signal: AbortSignal) {
       if (event.pointerType !== 'mouse') return;
       // The browser sends moves as the page glides under a still mouse: the card waits.
       if (root.classList.contains('lenis-smooth')) return;
+      settle?.kill();
+      if (!turning) gsap.set(card, { transformPerspective: 900 });
+      turning = true;
       const box = card.getBoundingClientRect();
       const x = Math.max(-1, Math.min(1, ((event.clientX - box.left) / box.width) * 2 - 1));
       const y = Math.max(-1, Math.min(1, ((event.clientY - box.top) / box.height) * 2 - 1));
@@ -61,10 +67,15 @@ export function startTilts(signal: AbortSignal) {
         part.x(0);
         part.y(0);
       }
+      settle = gsap.delayedCall(0.7, () => {
+        turning = false;
+        gsap.set(card, { clearProps: 'transform' });
+      });
     };
     card.addEventListener('pointermove', move, { signal });
     card.addEventListener('pointerleave', leave, { signal });
     signal.addEventListener('abort', () => {
+      settle?.kill();
       gsap.killTweensOf(card);
       gsap.set(card, { clearProps: 'all' });
       for (const el of card.querySelectorAll('[data-depth]')) {

@@ -31,6 +31,11 @@
 }
 .walk-group {
   position: relative;
+  /* A layer of its own, for good (WEBSITE 35). Over the walk's canvas, which is a layer, each
+     scene's panels were made a layer by overlap anyway, but a changing one: rebuilt and re-rastered
+     whole (millions of pixels) each time an animation in it started or stopped, which held a
+     frame for 100 to 250 ms on a laptop's GPU. Nothing fixed sits inside one. */
+  will-change: transform;
 }
 .walk-content {
   position: relative;

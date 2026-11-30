@@ -27,7 +27,10 @@ export function startSpotlights(signal: AbortSignal) {
       light.remove();
       rim.remove();
     });
-    gsap.set(card, { transformPerspective: 900 });
+    // The 3D lean only while the mouse is on it (WEBSITE 35): a card with a 3D transform is a
+    // compositor layer of its own, and the page's layers are rebuilt round it as it scrolls by
+    let leaning = false;
+    let settle: gsap.core.Tween | undefined;
     const follow = { duration: 0.35, ease: 'power3.out' };
     const x = gsap.quickTo(card, '--spot-x', follow);
     const y = gsap.quickTo(card, '--spot-y', follow);
@@ -46,6 +49,9 @@ export function startSpotlights(signal: AbortSignal) {
       // Coming in: the light starts where the mouse is, it does not slide in from a corner.
       if (!entered) {
         entered = true;
+        settle?.kill();
+        if (!leaning) gsap.set(card, { transformPerspective: 900 });
+        leaning = true;
         x(px, px);
         y(py, py);
       } else {
@@ -61,6 +67,12 @@ export function startSpotlights(signal: AbortSignal) {
       on(0);
       leanX(0);
       leanY(0);
+      // Back flat: the transform goes, and the layer with it
+      settle = gsap.delayedCall(0.6, () => {
+        if (entered) return;
+        leaning = false;
+        gsap.set(card, { clearProps: 'transform' });
+      });
     };
     card.addEventListener('pointermove', move, { signal });
     card.addEventListener('pointerleave', leave, { signal });
