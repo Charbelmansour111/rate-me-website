@@ -19,7 +19,6 @@ import {
   SCENE,
   sceneWeights,
   SHAPE,
-  STYLE,
   toCamera,
   traceFill,
   traceLine,
@@ -115,12 +114,7 @@ function still(progress, width, height, dark) {
         }
         if (!p.d) continue;
         const alpha = Math.round(weight * DEPTHS[d] * 1000) / 1000;
-        if (style === STYLE.accent || style === STYLE.light) {
-          const glow = Math.round(alpha * (0.1 + 0.12 * shade) * 1000) / 1000;
-          body.push(
-            `<path d='${p.d}' stroke='${colour}' stroke-opacity='${glow}' stroke-width='${WIDTHS[style] * 4.5}'/>`,
-          );
-        }
+        // No glow in a still: it is drawn before the page can be used
         body.push(
           `<path d='${p.d}' stroke='${colour}' stroke-opacity='${alpha}' stroke-width='${WIDTHS[style]}'/>`,
         );

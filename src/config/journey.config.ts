@@ -8,10 +8,11 @@
 /**
  * Run as the page is parsed, before its first paint (src/components/journey-walk.tsx): to save
  * data, or on 2G, the walk stays a still of the pitch, and its code is never loaded
- * (<html data-walk-still>; src/app/journey.css).
+ * (<html data-walk-still>). The still itself comes the frame after the first paint
+ * (<html data-stills>): drawn into it, it would hold that paint back (src/app/journey.css).
  */
 export const WALK_SCRIPT =
-  "(function(){try{var c=navigator.connection;if(c&&(c.saveData||/^(slow-2g|2g)$/.test(c.effectiveType||'')))document.documentElement.dataset.walkStill=''}catch(e){}})()";
+  "(function(){try{var d=document.documentElement,c=navigator.connection;if(c&&(c.saveData||/^(slow-2g|2g)$/.test(c.effectiveType||'')))d.dataset.walkStill='';requestAnimationFrame(function(){setTimeout(function(){d.dataset.stills=''})})}catch(e){}})()";
 
 /**
  * Where the panels change colour with the walk (0 to 1 of the walk): the locker room, the tunnel,

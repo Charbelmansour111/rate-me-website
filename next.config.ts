@@ -27,6 +27,11 @@ const csp = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  experimental: {
+    // Each route's CSS grouped by cost (WEBSITE 31): the default merge put the Arabic page's fonts
+    // in the English page's CSS, and the English page then preloaded six Arabic font files
+    cssChunking: 'graph',
+  },
   turbopack: {
     rules: { '*.css': { loaders: ['@tailwindcss/turbopack'], as: '*.css' } },
   },

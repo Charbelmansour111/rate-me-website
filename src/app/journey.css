@@ -2,7 +2,8 @@
    Fixed behind the page. Its CSS background is a still of the same drawing (src/app/walk-stills.css,
    no image fetched): the locker room until the motion code draws over it, and the pitch under
    reduced motion, to save data or on 2G (<html data-walk-still>), without JavaScript, or should
-   the code not load. */
+   the code not load. The first paint is its ground alone: a still drawn into it would hold that
+   paint back by over half a second; it comes the frame after (<html data-stills>, WALK_SCRIPT). */
 .walk {
   position: fixed;
   z-index: 0;
@@ -11,13 +12,20 @@
   width: 100vw;
   height: 100vh;
   height: 100lvh;
-  background: var(--walk-end) center / cover no-repeat var(--walk-end-ground);
+  background: var(--walk-end-ground);
   pointer-events: none;
   /* Its own layer: the page scrolls over it without repainting it */
   will-change: transform;
 }
+:root:not([data-js]) .walk,
+:root[data-stills] .walk {
+  background: var(--walk-end) center / cover no-repeat var(--walk-end-ground);
+}
 @media (prefers-reduced-motion: no-preference) {
   [data-js]:not([data-walk-still]):not([data-journey='off']) .walk {
+    background: var(--walk-start-ground);
+  }
+  [data-js][data-stills]:not([data-walk-still]):not([data-journey='off']) .walk {
     background: var(--walk-start) center / cover no-repeat var(--walk-start-ground);
   }
 }
