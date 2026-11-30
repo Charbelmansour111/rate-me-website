@@ -163,6 +163,8 @@ export function startDrawnWalk(canvas: HTMLCanvasElement, signal: AbortSignal): 
   // never enlarged, never shrunk past half (WEBSITE 35: crisp, not smeared)
   const crowd = [0, 1, 2].map(() => MIPS.map(() => document.createElement('canvas')));
   let spriteTheme = '';
+  /** Which crowd sprites are painted for the theme now (phase * MIPS.length + size). */
+  const painted = new Uint8Array(3 * MIPS.length);
   let match: Match | undefined;
   function paintSprites() {
     const dark = root.dataset.theme === 'dark';
@@ -183,59 +185,68 @@ export function startDrawnWalk(canvas: HTMLCanvasElement, signal: AbortSignal): 
       s.strokeStyle = team === 0 ? ink : dark ? '#0b0b0c' : '#3a3530';
       s.stroke();
     });
+    // The crowd's sprites are painted as they are first needed (crowdSprite, below)
+    painted.fill(0);
+  }
+
+  /**
+   * One of the crowd's sprites, painted the first time it is drawn (WEBSITE 36): a phase of the wave
+   * at one of its sizes. A sprite at a time, so no task paints all twelve at once.
+   */
+  function crowdSprite(phase: number, m: number) {
+    const row = crowd[phase][m];
+    if (painted[phase * MIPS.length + m]) return row;
+    painted[phase * MIPS.length + m] = 1;
+    const dark = root.dataset.theme === 'dark';
     // People, not shapes (WEBSITE 36): a small head clear of the shoulders, a narrow torso with
     // rounded shoulders, thin arms for the wave, room between them; a scarf on one in four. A warm
     // brown ink by day, lighter than black; by night a warm mid tone, quieter than the panels
     const figure = dark ? '#6f6656' : 'rgba(52, 38, 27, 0.82)';
     const scarves = ['#ff5a00', dark ? '#f6f1e8' : '#ffb27a'];
-    crowd.forEach((sizes, phase) =>
-      sizes.forEach((row, m) => {
-        const k = MIPS[m];
-        row.width = CROWD_W * k;
-        row.height = CROWD_H * k;
-        const c = row.getContext('2d')!;
-        c.setTransform(k, 0, 0, k, 0, 0);
-        c.lineCap = 'round';
-        for (let i = 0; i * FIGURE < CROWD_W; i++) {
-          const x = i * FIGURE + FIGURE / 2;
-          // A little up or down, so a row is people, not a pattern
-          const y = 30 + ((i * 7) % 4);
-          c.fillStyle = figure;
-          c.strokeStyle = figure;
-          // The head, then the shoulders and the torso below a short neck
-          c.beginPath();
-          c.arc(x, y, 4.4, 0, Math.PI * 2);
-          c.fill();
-          c.beginPath();
-          c.moveTo(x - 6.5, CROWD_H);
-          c.lineTo(x - 6.5, y + 13);
-          c.quadraticCurveTo(x - 6.5, y + 7.5, x - 1.5, y + 7.5);
-          c.lineTo(x + 1.5, y + 7.5);
-          c.quadraticCurveTo(x + 6.5, y + 7.5, x + 6.5, y + 13);
-          c.lineTo(x + 6.5, CROWD_H);
-          c.closePath();
-          c.fill();
-          // The arms: down (along the body, not drawn), half up, up
-          const reach = [0, 0.55, 1][phase];
-          if (reach) {
-            c.lineWidth = 2.2;
-            c.beginPath();
-            c.moveTo(x - 5.5, y + 10);
-            c.lineTo(x - 6 - 5 * (1 - reach), y + 10 - 20 * reach);
-            c.moveTo(x + 5.5, y + 10);
-            c.lineTo(x + 6 + 5 * (1 - reach), y + 10 - 20 * reach);
-            c.stroke();
-          }
-          // A scarf on one in four, orange or cream
-          if (i % 4 === 1) {
-            c.fillStyle = scarves[(i >> 2) % 2];
-            c.fillRect(x - 5.5, y + 7.5, 11, 3.2);
-          }
-        }
-      }),
-    );
+    const k = MIPS[m];
+    row.width = CROWD_W * k;
+    row.height = CROWD_H * k;
+    const c = row.getContext('2d')!;
+    c.setTransform(k, 0, 0, k, 0, 0);
+    c.lineCap = 'round';
+    for (let i = 0; i * FIGURE < CROWD_W; i++) {
+      const x = i * FIGURE + FIGURE / 2;
+      // A little up or down, so a row is people, not a pattern
+      const y = 30 + ((i * 7) % 4);
+      c.fillStyle = figure;
+      c.strokeStyle = figure;
+      // The head, then the shoulders and the torso below a short neck
+      c.beginPath();
+      c.arc(x, y, 4.4, 0, Math.PI * 2);
+      c.fill();
+      c.beginPath();
+      c.moveTo(x - 6.5, CROWD_H);
+      c.lineTo(x - 6.5, y + 13);
+      c.quadraticCurveTo(x - 6.5, y + 7.5, x - 1.5, y + 7.5);
+      c.lineTo(x + 1.5, y + 7.5);
+      c.quadraticCurveTo(x + 6.5, y + 7.5, x + 6.5, y + 13);
+      c.lineTo(x + 6.5, CROWD_H);
+      c.closePath();
+      c.fill();
+      // The arms: down (along the body, not drawn), half up, up
+      const reach = [0, 0.55, 1][phase];
+      if (reach) {
+        c.lineWidth = 2.2;
+        c.beginPath();
+        c.moveTo(x - 5.5, y + 10);
+        c.lineTo(x - 6 - 5 * (1 - reach), y + 10 - 20 * reach);
+        c.moveTo(x + 5.5, y + 10);
+        c.lineTo(x + 6 + 5 * (1 - reach), y + 10 - 20 * reach);
+        c.stroke();
+      }
+      // A scarf on one in four, orange or cream
+      if (i % 4 === 1) {
+        c.fillStyle = scarves[(i >> 2) % 2];
+        c.fillRect(x - 5.5, y + 7.5, 11, 3.2);
+      }
+    }
+    return row;
   }
-
   /** A lamp's bloom: a soft round light, made once, drawn scaled. */
   const bloom = document.createElement('canvas');
   bloom.width = bloom.height = 128;
@@ -597,7 +608,17 @@ export function startDrawnWalk(canvas: HTMLCanvasElement, signal: AbortSignal): 
       let m = MIPS.length - 1;
       while (m > 0 && CROWD_H * MIPS[m] < tall) m--;
       const k2 = MIPS[m];
-      ctx.drawImage(crowd[phase][m], sx * k2, 0, source * k2, CROWD_H * k2, 0, 0, source, CROWD_H);
+      ctx.drawImage(
+        crowdSprite(phase, m),
+        sx * k2,
+        0,
+        source * k2,
+        CROWD_H * k2,
+        0,
+        0,
+        source,
+        CROWD_H,
+      );
     }
   }
 
@@ -872,15 +893,24 @@ export function startDrawnWalk(canvas: HTMLCanvasElement, signal: AbortSignal): 
   tick(performance.now());
   canvas.dataset.drawn = '';
   root.dataset.journey = 'on';
-  // Made ahead, while the page is idle (WEBSITE 35): the match's and the crowd's sprites, so the
-  // first frame on the pitch only draws them
-  const idle = (run: () => void) =>
-    'requestIdleCallback' in window
-      ? requestIdleCallback(run, { timeout: 4000 })
-      : setTimeout(run, 1200);
-  idle(() => {
-    if (!signal.aborted) paintSprites();
-  });
+  // Made ahead, while the page is idle (WEBSITE 35, 36): the players' sprites, then the crowd's
+  // most used sizes, one sprite per idle moment and only when it has time to spare, so none of it
+  // becomes a long task while the page loads on a slow phone
+  const ahead = [1, 2, 0].flatMap((phase) => (phone ? [2, 1] : [1, 2]).map((m) => [phase, m]));
+  const prepare = (deadline?: IdleDeadline) => {
+    if (signal.aborted) return;
+    paintSprites();
+    while (ahead.length && (!deadline || deadline.timeRemaining() > 12)) {
+      const [phase, m] = ahead.shift()!;
+      crowdSprite(phase, m);
+      if (!deadline) break;
+    }
+    if (!ahead.length) return;
+    if ('requestIdleCallback' in window) requestIdleCallback(prepare, { timeout: 6000 });
+    else setTimeout(prepare, 400);
+  };
+  if ('requestIdleCallback' in window) requestIdleCallback(prepare, { timeout: 6000 });
+  else setTimeout(prepare, 1200);
 
   addEventListener('scroll', wake, { passive: true, signal });
   addEventListener(

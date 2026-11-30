@@ -89,23 +89,28 @@ export function followStages(signal: AbortSignal, discreteNow: () => boolean = (
     prepare();
   };
   // Each blend's colours worked out ahead, while the page is idle (WEBSITE 35): pushing a mix's
-  // text to AA is a search, too slow for a frame on a slow phone
+  // text to AA is a search, too slow for a frame on a slow phone. One boundary per idle moment, so
+  // it never becomes a long task as the page loads; none where nothing blends (a phone, WEBSITE 36)
   let preparing = 0;
   const prepare = () => {
-    if (preparing) return;
+    if (preparing || discreteNow()) return;
+    let next = 0;
     const run = () => {
       preparing = 0;
-      for (const edge of edges) {
-        for (let k = 0; k <= 32; k++) {
-          const { tokens } = stageOf(edge - span / 2 + (span * k) / 32, theme(), edges, span);
-          if (!cache.has(tokens)) cache.set(tokens, stageVars(tokens));
-        }
+      const edge = edges[next++];
+      if (edge === undefined) return;
+      for (let k = 0; k <= 32; k++) {
+        const { tokens } = stageOf(edge - span / 2 + (span * k) / 32, theme(), edges, span);
+        if (!cache.has(tokens)) cache.set(tokens, stageVars(tokens));
       }
+      if (next < edges.length) schedule();
     };
-    preparing =
-      'requestIdleCallback' in window
-        ? requestIdleCallback(run, { timeout: 3000 })
-        : Number(setTimeout(run, 500));
+    const schedule = () =>
+      (preparing =
+        'requestIdleCallback' in window
+          ? requestIdleCallback(run, { timeout: 3000 })
+          : Number(setTimeout(run, 500)));
+    schedule();
   };
   measure();
   const sized = new ResizeObserver(measure);
