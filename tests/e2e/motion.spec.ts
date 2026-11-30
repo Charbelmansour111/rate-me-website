@@ -276,8 +276,8 @@ test('the walk: a drawing, from the locker room through the tunnel to the pitch,
 });
 
 test('the walk: it eases to where the page is, then stops drawing', async ({ page }) => {
-  // The match plays on at the end of the walk (WEBSITE 32); from the governor's second step it is
-  // a still formation, and then at rest nothing is drawn
+  // The match always plays on the pitch (WEBSITE 36) and the tunnel flickers until the governor's
+  // second step; in the locker room, at rest, nothing is drawn
   await page.addInitScript(() => localStorage.setItem('walk-quality', '2'));
   await page.goto('/', { waitUntil: 'networkidle' });
   const walk = page.locator('[data-walk]');
@@ -292,10 +292,10 @@ test('the walk: it eases to where the page is, then stops drawing', async ({ pag
     .poll(async () => Number(await walk.getAttribute('data-at')), { timeout: 3000 })
     .toBeCloseTo(0.4, 2);
   // At rest it draws nothing more
-  await page.evaluate((top) => scrollTo({ top, behavior: 'instant' }), Math.round(end * 0.8));
+  await page.evaluate((top) => scrollTo({ top, behavior: 'instant' }), Math.round(end * 0.1));
   await expect
     .poll(async () => Number(await walk.getAttribute('data-at')), { timeout: 3000 })
-    .toBeCloseTo(0.8, 2);
+    .toBeCloseTo(0.1, 2);
   // Settled: the same frame twice in a row
   let last = '';
   await expect
@@ -378,10 +378,10 @@ test('the walk: sharp but within its budget, a phone at 1.5 times its pixels at 
 });
 
 test('the walk: the quality governor halves the resolution at its last step', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('walk-quality', '3'));
+  await page.addInitScript(() => localStorage.setItem('walk-quality', '4'));
   await page.goto('/', { waitUntil: 'networkidle' });
   const walk = page.locator('[data-walk]');
-  await expect(walk).toHaveAttribute('data-quality', '3');
+  await expect(walk).toHaveAttribute('data-quality', '4');
   const ratio = await walk.evaluate((el) => (el as HTMLCanvasElement).width / innerWidth);
   expect(ratio).toBeLessThanOrEqual(1);
 });
@@ -988,3 +988,34 @@ test.describe('the footer (WEBSITE 31)', () => {
     });
   }
 });
+
+for (const quality of ['full', '4']) {
+  test(`the walk: eleven a side all the way down, at quality ${quality} (WEBSITE 36)`, async ({
+    page,
+  }) => {
+    test.slow();
+    await page.addInitScript((q) => localStorage.setItem('walk-quality', q), quality);
+    await page.goto('/', { waitUntil: 'networkidle' });
+    const walk = page.locator('[data-walk]');
+    await expect(walk).toHaveAttribute('data-drawn', '');
+    // A full scroll, top to bottom, the count read every frame once the pitch is drawn
+    const seen = await page.evaluate(
+      () =>
+        new Promise<string[]>((done) => {
+          const canvas = document.querySelector<HTMLCanvasElement>('[data-walk]')!;
+          const end = document.documentElement.scrollHeight - innerHeight;
+          const start = performance.now();
+          const counts = new Set<string>();
+          const frame = (t: number) => {
+            const k = Math.min(1, (t - start) / 6000);
+            scrollTo({ top: Math.round(end * k), behavior: 'instant' });
+            if (canvas.dataset.players) counts.add(canvas.dataset.players);
+            if (k < 1) requestAnimationFrame(frame);
+            else done([...counts]);
+          };
+          requestAnimationFrame(frame);
+        }),
+    );
+    expect(seen).toEqual(['11v11']);
+  });
+}

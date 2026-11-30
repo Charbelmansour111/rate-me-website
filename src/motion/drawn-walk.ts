@@ -48,16 +48,22 @@ import { followStages } from './stages';
  * bitmap made once. Nothing is allocated, no shadow, no filter. It draws only when the walk moved,
  * the theme or the size changed, or, in the tunnel, for its lights' flicker.
  *
- * The quality governor watches the median of the last 90 frames: over 22 ms it drops the glow and
- * the flicker (1), then the detail (2: tiles, vents, nets, the stands' ribs, the grass bands; the
- * panels' colours then change once a stage), then half the resolution (3); after 2 s under 18 ms it
- * steps back. `walk-quality` in localStorage holds it at full (the tests).
+ * The quality governor (WEBSITE 36) watches the frames in windows of 5 s: when a window's median is
+ * over 22 ms it takes one step, and never steps back in the session (sessionStorage keeps it). Its
+ * steps, in order: (1) a thinner crowd, (2) no glow, flicker, blooms or trails, (3) none of the
+ * pitch's secondary detail (faint lines, joints, nets, grass bands, beams; the panels' colours then
+ * change once a stage), (4) half the resolution. Each fades in over FADE ms, never a pop. It never
+ * touches the match: eleven a side, always, playing. `walk-quality` in localStorage holds a step
+ * (the tests).
  */
 
-const FRAMES = 90;
+/** A window of frames the governor judges (ms), the median over which a step is taken (ms). */
+const WINDOW = 5000;
 const SLOW = 22;
-const GOOD = 18;
-const HOLD = 2000;
+/** How long a step takes to fade in (ms). */
+const FADE = 900;
+/** The governor's last step: half the resolution. */
+const LAST = 4;
 /** How quickly the picture catches up with the page (ms): a small lerp, never a step. */
 const EASE = 90;
 
@@ -158,9 +164,6 @@ export function startDrawnWalk(canvas: HTMLCanvasElement, signal: AbortSignal): 
   const crowd = [0, 1, 2].map(() => MIPS.map(() => document.createElement('canvas')));
   let spriteTheme = '';
   let match: Match | undefined;
-  const hardware = navigator.hardwareConcurrency || 4;
-  /** How many a side: 11 on a strong computer, 7 on another, 5 on a phone or once slowed down. */
-  const matchSize = (): 5 | 7 | 11 => (phone || level >= 1 ? 5 : hardware >= 8 ? 11 : 7);
   function paintSprites() {
     const dark = root.dataset.theme === 'dark';
     const want = dark ? 'dark' : 'light';
@@ -180,10 +183,11 @@ export function startDrawnWalk(canvas: HTMLCanvasElement, signal: AbortSignal): 
       s.strokeStyle = team === 0 ? ink : dark ? '#0b0b0c' : '#3a3530';
       s.stroke();
     });
-    // Solid silhouettes: ink on the light ground, cream on the dark; a scarf now and then, a flag
-    // By night a warm mid tone: bold against the dark, quieter behind the panels (WEBSITE 34)
-    const figure = dark ? '#6f6656' : '#0b0b0c';
-    const flags = ['#ff5a00', dark ? '#f6f1e8' : '#ff8a3d'];
+    // People, not shapes (WEBSITE 36): a small head clear of the shoulders, a narrow torso with
+    // rounded shoulders, thin arms for the wave, room between them; a scarf on one in four. A warm
+    // brown ink by day, lighter than black; by night a warm mid tone, quieter than the panels
+    const figure = dark ? '#6f6656' : 'rgba(52, 38, 27, 0.82)';
+    const scarves = ['#ff5a00', dark ? '#f6f1e8' : '#ffb27a'];
     crowd.forEach((sizes, phase) =>
       sizes.forEach((row, m) => {
         const k = MIPS[m];
@@ -194,41 +198,38 @@ export function startDrawnWalk(canvas: HTMLCanvasElement, signal: AbortSignal): 
         c.lineCap = 'round';
         for (let i = 0; i * FIGURE < CROWD_W; i++) {
           const x = i * FIGURE + FIGURE / 2;
-          const y = 26 + ((i * 7) % 4);
+          // A little up or down, so a row is people, not a pattern
+          const y = 30 + ((i * 7) % 4);
           c.fillStyle = figure;
           c.strokeStyle = figure;
-          // Head and shoulders
+          // The head, then the shoulders and the torso below a short neck
           c.beginPath();
-          c.arc(x, y, 5.5, 0, Math.PI * 2);
+          c.arc(x, y, 4.4, 0, Math.PI * 2);
           c.fill();
           c.beginPath();
-          c.ellipse(x, y + 22, 9, 15, 0, Math.PI, 0);
+          c.moveTo(x - 6.5, CROWD_H);
+          c.lineTo(x - 6.5, y + 13);
+          c.quadraticCurveTo(x - 6.5, y + 7.5, x - 1.5, y + 7.5);
+          c.lineTo(x + 1.5, y + 7.5);
+          c.quadraticCurveTo(x + 6.5, y + 7.5, x + 6.5, y + 13);
+          c.lineTo(x + 6.5, CROWD_H);
+          c.closePath();
           c.fill();
-          // Arms: down, half up, up
-          c.lineWidth = 3.2;
+          // The arms: down (along the body, not drawn), half up, up
           const reach = [0, 0.55, 1][phase];
           if (reach) {
+            c.lineWidth = 2.2;
             c.beginPath();
-            c.moveTo(x - 7, y + 11);
-            c.lineTo(x - 7 - 4 * (1 - reach), y + 11 - 20 * reach);
-            c.moveTo(x + 7, y + 11);
-            c.lineTo(x + 7 + 4 * (1 - reach), y + 11 - 20 * reach);
+            c.moveTo(x - 5.5, y + 10);
+            c.lineTo(x - 6 - 5 * (1 - reach), y + 10 - 20 * reach);
+            c.moveTo(x + 5.5, y + 10);
+            c.lineTo(x + 6 + 5 * (1 - reach), y + 10 - 20 * reach);
             c.stroke();
           }
-          // A scarf every fifth, a flag every ninth (held up with the wave)
-          if (i % 5 === 2) {
-            c.fillStyle = '#ff5a00';
-            c.fillRect(x - 7, y + 6, 14, 4);
-          }
-          if (i % 9 === 4) {
-            const top = y - 4 - 14 * reach;
-            c.lineWidth = 2;
-            c.beginPath();
-            c.moveTo(x + 8, y + 18);
-            c.lineTo(x + 8, top);
-            c.stroke();
-            c.fillStyle = flags[(i >> 3) % 2];
-            c.fillRect(x + 8, top, 13, 9);
+          // A scarf on one in four, orange or cream
+          if (i % 4 === 1) {
+            c.fillStyle = scarves[(i >> 2) % 2];
+            c.fillRect(x - 5.5, y + 7.5, 11, 3.2);
           }
         }
       }),
@@ -299,7 +300,7 @@ export function startDrawnWalk(canvas: HTMLCanvasElement, signal: AbortSignal): 
       ctx.setTransform(scale, 0, 0, scale, scale * head[0], scale * head[1]);
       ctx.rotate(Math.atan2(dy, dx) - Math.PI / 2);
       // Soft light, not an accent: the panels in front stay brighter than it (WEBSITE 34)
-      ctx.globalAlpha = weight * (dark ? 0.22 : 0.3);
+      ctx.globalAlpha = weight * (dark ? 0.22 : 0.3) * keep(3);
       ctx.drawImage(beam, -across / 2, 0, across, length * 1.15);
     }
     ctx.setTransform(scale, 0, 0, scale, 0, 0);
@@ -311,11 +312,17 @@ export function startDrawnWalk(canvas: HTMLCanvasElement, signal: AbortSignal): 
   let height = 0;
   let scale = 1;
   let end = 1;
+  // The governor's step, when it was taken, and the time now (the loop's), for its fades
   let level = 0;
+  let changedAt = Number.NEGATIVE_INFINITY;
+  let clock = 0;
+  /** How much of step `step`'s feature is still there: 1 before it, 0 once it has faded out. */
+  const keep = (step: number) =>
+    level < step ? 1 : level > step ? 0 : Math.max(0, 1 - (clock - changedAt) / FADE);
   const measure = () => {
     width = innerWidth;
     height = innerHeight;
-    const dpr = Math.min(phone ? 1.5 : 2, devicePixelRatio || 1) * (level >= 3 ? 0.5 : 1);
+    const dpr = Math.min(phone ? 1.5 : 2, devicePixelRatio || 1) * (level >= LAST ? 0.5 : 1);
     scale = dpr;
     canvas.width = Math.round(width * dpr);
     canvas.height = Math.round(height * dpr);
@@ -323,7 +330,7 @@ export function startDrawnWalk(canvas: HTMLCanvasElement, signal: AbortSignal): 
     dirty = true;
   };
 
-  const stages = followStages(signal, () => phone || level >= 2);
+  const stages = followStages(signal, () => phone || level >= 3);
 
   /** One point of the world on the screen, into `point` (x, y, and its depth), or false behind. */
   function project(x: number, y: number, z: number) {
@@ -354,12 +361,15 @@ export function startDrawnWalk(canvas: HTMLCanvasElement, signal: AbortSignal): 
    * of its whole extent, every frame: 30 fps at 5 megapixels where one path a line holds 60.
    */
   function strokeScene(scene: number, weight: number, dark: number, flicker: number) {
+    const detail = keep(3);
+    const shine = keep(2);
     for (let style = 0; style < STYLE_INK.length; style++) {
-      if ((style === STYLE.faint || style === STYLE.glint) && level >= 2) continue;
+      const secondary = style === STYLE.faint || style === STYLE.glint;
+      if (secondary && detail <= 0) continue;
       const colour = TABLE[STYLE_INK[style]][dark];
       ctx.strokeStyle = colour;
       const glows =
-        level === 0 && (style === STYLE.accent || style === STYLE.light || style === STYLE.lamp);
+        shine > 0 && (style === STYLE.accent || style === STYLE.light || style === STYLE.lamp);
       // A light strip glows orange round its cream-white core (WEBSITE 34)
       const halo = style === STYLE.lamp ? TABLE.accent[dark] : colour;
       const lit = scene === SCENE.tunnel && style === STYLE.accent ? flicker : 1;
@@ -373,7 +383,7 @@ export function startDrawnWalk(canvas: HTMLCanvasElement, signal: AbortSignal): 
         if (open < 0) return;
         if (glows) {
           ctx.strokeStyle = halo;
-          ctx.globalAlpha = alpha * glow;
+          ctx.globalAlpha = alpha * glow * shine;
           ctx.lineWidth = WIDTHS[style] * glowWidth;
           ctx.stroke();
           ctx.strokeStyle = colour;
@@ -386,12 +396,14 @@ export function startDrawnWalk(canvas: HTMLCanvasElement, signal: AbortSignal): 
       for (let i = 0; i < lineCount; i++) {
         const o = i * SHAPE;
         if (lines[o + 2] !== scene || lines[o + 3] !== style) continue;
-        if ((level >= 2 && lines[o + 4] & 2) || !shows(i)) continue;
-        const group = lines[o + 4] >> GROUP;
+        const fine = (lines[o + 4] & 2) !== 0;
+        if ((fine && detail <= 0) || !shows(i)) continue;
+        // A detail line fading out is drawn on its own, at its own alpha
+        const group = fine && detail < 1 ? 0 : lines[o + 4] >> GROUP;
         if (!group || group !== open) {
           finish();
           ctx.beginPath();
-          alpha = weight * DEPTHS[depth[i]] * lit;
+          alpha = weight * DEPTHS[depth[i]] * lit * (fine || secondary ? detail : 1);
           open = group || 0;
         }
         traceLine(cam, camera, lines[o], lines[o + 1], (lines[o + 4] & 1) === 1, ctx);
@@ -410,11 +422,14 @@ export function startDrawnWalk(canvas: HTMLCanvasElement, signal: AbortSignal): 
       const o = i * SHAPE;
       if (fills[o + 2] !== scene) continue;
       const kind = fills[o + 3];
-      if (kind === 1 && level >= 2) continue;
+      // The grass bands and the beams' wash are secondary detail (step 3)
+      const fade = kind === 1 ? keep(3) : 1;
+      if (fade <= 0) continue;
       ctx.beginPath();
       if (!traceFill(cam, camera, fills[o], fills[o + 1], ctx, scratch)) continue;
       ctx.closePath();
       ctx.fillStyle = TABLE[FILL_INK[kind]][dark];
+      ctx.globalAlpha = weight * fade;
       ctx.fill();
     }
     ctx.globalAlpha = 1;
@@ -461,14 +476,17 @@ export function startDrawnWalk(canvas: HTMLCanvasElement, signal: AbortSignal): 
    * device and the governor; below that, the formation stands still.
    */
   function drawMatch(now: number, dark: number, weight: number) {
-    const size = matchSize();
-    if (!match || match.size !== size) match = createMatch(size);
-    // Still at level 2 and up (and under the stills): the formation, no play
-    playMatch(match, level >= 2 ? 0 : now / 1000);
+    // Eleven a side, always, playing (WEBSITE 36): the governor never touches the match
+    if (!match) match = createMatch();
+    playMatch(match, now / 1000);
+    // How many are on the pitch, for the tests and the measures (written only if it changed)
+    const count = `${match.teams[0].length / 2}v${match.teams[1].length / 2}`;
+    if (canvas.dataset.players !== count) canvas.dataset.players = count;
+    const trails = keep(2);
     paintSprites();
     ctx.globalAlpha = weight;
     // The pass under way: a thin trail from the passer to the ball, in the passer's colour
-    if (match.passAlong < 1 && project(match.pass[0], 0, match.pass[1])) {
+    if (trails > 0 && match.passAlong < 1 && project(match.pass[0], 0, match.pass[1])) {
       const fx = point[0];
       const fy = point[1];
       if (project(match.ball[0], 0, match.ball[1])) {
@@ -477,7 +495,7 @@ export function startDrawnWalk(canvas: HTMLCanvasElement, signal: AbortSignal): 
         ctx.lineTo(point[0], point[1]);
         ctx.strokeStyle = match.passTeam === 0 ? TABLE.accent[dark] : TABLE.line[dark];
         ctx.lineWidth = 1.5;
-        ctx.globalAlpha = weight * 0.7;
+        ctx.globalAlpha = weight * 0.7 * trails;
         ctx.stroke();
         ctx.globalAlpha = weight;
       }
@@ -495,7 +513,7 @@ export function startDrawnWalk(canvas: HTMLCanvasElement, signal: AbortSignal): 
     // The ball, and its short trail
     ctx.strokeStyle = TABLE.light[dark];
     ctx.lineWidth = 2;
-    ctx.globalAlpha = weight * 0.5;
+    ctx.globalAlpha = weight * 0.5 * trails;
     ctx.beginPath();
     let down = false;
     for (let k = 3; k >= 0; k--) {
@@ -562,8 +580,10 @@ export function startDrawnWalk(canvas: HTMLCanvasElement, signal: AbortSignal): 
       const sx = ((k * 7 + row * 3) % (CROWD_W / FIGURE - per)) * FIGURE;
       const ma = (bx - ax) / source;
       const mb = (by - ay) / source;
-      const mc = ux / CROWD_H;
-      const md = uy / CROWD_H;
+      // The sprite's top at the figures' heads, its bottom on the row's floor (WEBSITE 36: it was
+      // upside down, which drew shoulders as bowls with the heads under them)
+      const mc = -ux / CROWD_H;
+      const md = -uy / CROWD_H;
       ctx.setTransform(
         scale * ma,
         scale * mb,
@@ -582,26 +602,30 @@ export function startDrawnWalk(canvas: HTMLCanvasElement, signal: AbortSignal): 
   }
 
   /**
-   * The crowd (WEBSITE 33): the side stands beyond each touchline, rising in rows, and a stand
-   * behind the far goal. Full on a strong computer, half on another, a narrow stand a side on a
-   * phone; the governor thins it first, and from its second step it stands still, arms up.
+   * The crowd (WEBSITE 33, 36): the side stands beyond each touchline, four rows rising (two on a
+   * phone, whose screen shows a narrow stand a side), and a stand behind the far goal. The
+   * governor's first step thins it: every other row fades out. It always waves.
    */
   function drawCrowd(now: number, weight: number) {
     paintSprites();
-    const still = level >= 2;
     const t = now / 1000;
-    const every = phone ? 4 : level >= 1 || hardware < 8 ? 2 : 1;
+    const thin = keep(1);
     const rows = phone ? 2 : SIDE_ROWS.length;
-    ctx.globalAlpha = weight;
     // The far rows first, so the near ones stand in front
-    for (let r = rows - 1; r >= 0; r -= every) {
+    for (let r = rows - 1; r >= 0; r--) {
+      const fade = r % 2 ? thin : 1;
+      if (fade <= 0) continue;
+      ctx.globalAlpha = weight * fade;
       const [out, y] = SIDE_ROWS[r];
-      for (const s of [-1, 1]) crowdRow(s * out, SIDE_TO, s * out, SIDE_FROM, y, r, t, still);
+      for (const s of [-1, 1]) crowdRow(s * out, SIDE_TO, s * out, SIDE_FROM, y, r, t, false);
     }
     const tiers = phone ? 2 : STAND.tiers.length;
     for (let tier = tiers - 1; tier >= 0; tier--) {
+      const fade = tier % 2 ? thin : 1;
+      if (fade <= 0) continue;
+      ctx.globalAlpha = weight * fade;
       const [y, z] = STAND.tiers[tier];
-      crowdRow(-STAND.width, z, STAND.width, z, y, tier + 10, t, still);
+      crowdRow(-STAND.width, z, STAND.width, z, y, tier + 10, t, false);
     }
     ctx.setTransform(scale, 0, 0, scale, 0, 0);
     ctx.globalAlpha = 1;
@@ -615,9 +639,9 @@ export function startDrawnWalk(canvas: HTMLCanvasElement, signal: AbortSignal): 
     const inTunnel = camera.z > PLACE.door - 1 && camera.z < PLACE.mouth + 1;
     // The tunnel hums: a breath of rumble, its lights flickering (level 0)
     let flicker = 1;
-    if (level === 0 && inTunnel) {
+    if (keep(2) > 0 && inTunnel) {
       camera.y += Math.sin(now / 47) * 0.004 + Math.sin(now / 131) * 0.003;
-      flicker = 0.86 + 0.14 * Math.sin(now / 90) * Math.sin(now / 37);
+      flicker = 1 - keep(2) * 0.14 * (1 - Math.sin(now / 90) * Math.sin(now / 37));
     }
     toCamera(points, camera, cam);
     const { f, cx, cy } = camera;
@@ -672,7 +696,7 @@ export function startDrawnWalk(canvas: HTMLCanvasElement, signal: AbortSignal): 
     if (seen && throughMouth) seen = clipTo(world.mouth, mouthCam);
     if (seen) {
       fillScene(SCENE.pitch, weights[SCENE.pitch], shade);
-      if (level < 2) drawBeams(weights[SCENE.pitch], dark);
+      if (keep(3) > 0) drawBeams(weights[SCENE.pitch], dark);
       strokeScene(SCENE.pitch, weights[SCENE.pitch], shade, 1);
       if (camera.z > PLACE.mouth - 6) drawCrowd(now, weights[SCENE.pitch]);
       if (camera.z > PLACE.mouth - 6) drawMatch(now, shade, weights[SCENE.pitch]);
@@ -684,7 +708,7 @@ export function startDrawnWalk(canvas: HTMLCanvasElement, signal: AbortSignal): 
       ctx.save();
       if (!throughDoor || clipTo(world.door, doorCam)) {
         // The light at its end
-        if (level === 0 && throughMouth) {
+        if (keep(2) > 0 && throughMouth) {
           toCamera(world.mouth, camera, mouthCam);
           let x = 0;
           let y = 0;
@@ -705,7 +729,8 @@ export function startDrawnWalk(canvas: HTMLCanvasElement, signal: AbortSignal): 
             // as the mouth outgrows the screen, or its middle would haze the whole of it
             const size = (right - left) * 1.8;
             const fit = Math.max(0, 1 - (right - left) / width);
-            ctx.globalAlpha = weights[SCENE.tunnel] * fit * (0.13 + 0.09 * (shade / STEPS));
+            ctx.globalAlpha =
+              weights[SCENE.tunnel] * fit * keep(2) * (0.13 + 0.09 * (shade / STEPS));
             ctx.drawImage(bloom, x / n - size / 2, y / n - size / 2, size, size);
             ctx.globalAlpha = 1;
           }
@@ -723,10 +748,10 @@ export function startDrawnWalk(canvas: HTMLCanvasElement, signal: AbortSignal): 
     // Stepping out of the tunnel: the light of the pitch floods in, and fades. A hint only
     // (WEBSITE 34): over the whole screen, more would lift the ground above the panels in front
     const out = (camera.z - (PLACE.mouth - 3)) / 7;
-    if (level === 0 && out > 0 && out < 1) {
+    if (keep(2) > 0 && out > 0 && out < 1) {
       const glow = Math.sin(out * Math.PI);
       const size = Math.max(width, height) * 1.6;
-      ctx.globalAlpha = glow * (0.08 + 0.04 * (shade / STEPS));
+      ctx.globalAlpha = glow * keep(2) * (0.08 + 0.04 * (shade / STEPS));
       ctx.drawImage(bloom, (width - size) / 2, height * 0.42 - size / 2, size, size);
       ctx.globalAlpha = 1;
     }
@@ -751,33 +776,45 @@ export function startDrawnWalk(canvas: HTMLCanvasElement, signal: AbortSignal): 
   } catch {
     // Storage off: the governor decides
   }
-  const times = new Float32Array(FRAMES);
-  const sorted = new Float32Array(FRAMES);
-  let filled = 0;
-  let good = 0;
+  // A window of frames (WEBSITE 36): 5 s of them, then its median, then the next window
+  const times = new Float32Array(600);
+  let count = 0;
+  let span = 0;
   const govern = (dt: number) => {
-    if (forced) return;
-    times[filled % FRAMES] = dt;
-    filled++;
-    if (filled < FRAMES) return;
-    sorted.set(times);
-    sorted.sort();
-    const median = sorted[FRAMES >> 1];
-    if (median > SLOW && level < 3) {
-      setLevel(level + 1);
-    } else if (median < GOOD && level > 0) {
-      good += dt;
-      if (good >= HOLD) setLevel(level - 1);
-    } else good = 0;
+    if (forced || level >= LAST) return;
+    if (count < times.length) times[count++] = dt;
+    span += dt;
+    if (span < WINDOW) return;
+    const median = times.subarray(0, count).sort()[count >> 1];
+    count = 0;
+    span = 0;
+    if (median > SLOW) setLevel(level + 1);
   };
-  function setLevel(next: number) {
-    const resize = next >= 3 !== level >= 3;
+  function setLevel(next: number, at = clock) {
+    if (next >= LAST && level < LAST) fadeResolution();
+    const resize = next >= LAST !== level >= LAST;
     level = next;
-    filled = 0;
-    good = 0;
+    changedAt = at;
     canvas.dataset.quality = String(level);
+    // Never back up in this session, even on the next page
+    try {
+      if (!forced) sessionStorage.setItem('walk-level', String(level));
+    } catch {}
     if (resize) measure();
     dirty = true;
+  }
+  /** Half the resolution, crossfaded: the last frame at full resolution fades out over it. */
+  function fadeResolution() {
+    const ghost = document.createElement('canvas');
+    ghost.width = canvas.width;
+    ghost.height = canvas.height;
+    ghost.getContext('2d')?.drawImage(canvas, 0, 0);
+    ghost.className = canvas.className;
+    ghost.setAttribute('aria-hidden', 'true');
+    ghost.style.transition = `opacity ${FADE}ms`;
+    canvas.after(ghost);
+    requestAnimationFrame(() => requestAnimationFrame(() => (ghost.style.opacity = '0')));
+    setTimeout(() => ghost.remove(), FADE + 200);
   }
 
   const read = () => Math.min(1, Math.max(0, scrollY / end));
@@ -785,6 +822,7 @@ export function startDrawnWalk(canvas: HTMLCanvasElement, signal: AbortSignal): 
     frame = 0;
     const dt = last ? now - last : 16.7;
     last = now;
+    clock = now;
     target = read();
     if (at < 0) at = target;
     const gap = target - at;
@@ -795,8 +833,9 @@ export function startDrawnWalk(canvas: HTMLCanvasElement, signal: AbortSignal): 
     const themeNow = root.dataset.theme ?? '';
     // The tunnel's lights flicker while it is on screen, at full quality
     // The tunnel's lights flicker; on the pitch the match is played and the crowd waves
+    const fading = clock - changedAt < FADE;
     const alive =
-      (level === 0 && at > 0.15 && at < 0.6) || (level < 2 && at > 0.55) || debug !== undefined;
+      (keep(2) > 0 && at > 0.15 && at < 0.6) || at > 0.55 || fading || debug !== undefined;
     if (moving || alive || dirty || themeNow !== theme) {
       const started = performance.now();
       draw(at, now);
@@ -816,18 +855,18 @@ export function startDrawnWalk(canvas: HTMLCanvasElement, signal: AbortSignal): 
     if (!frame && !document.hidden) frame = requestAnimationFrame(tick);
   };
 
-  // A first visit (WEBSITE 35): its code and pictures still arriving, the walk starts a step lighter
-  // (no glow, no flicker, no bloom); 2 s of frames under 18 ms take it back up (govern, above)
+  // A step the governor took earlier in this session stays (WEBSITE 36); a first visit starts at
+  // full quality, as a strong computer should
   try {
-    if (!forced && !sessionStorage.getItem('walk-warm')) level = 1;
-    sessionStorage.setItem('walk-warm', '1');
+    const kept = Number(sessionStorage.getItem('walk-level'));
+    if (!forced && kept > 0 && kept <= LAST) level = kept;
   } catch {}
   measure();
   canvas.dataset.quality = String(level);
   if (forced) {
     try {
       const want = localStorage.getItem('walk-quality');
-      if (want && /^[0-3]$/.test(want)) setLevel(Number(want));
+      if (want && /^[0-4]$/.test(want)) setLevel(Number(want), Number.NEGATIVE_INFINITY);
     } catch {}
   }
   tick(performance.now());

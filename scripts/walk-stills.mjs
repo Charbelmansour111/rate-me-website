@@ -142,12 +142,12 @@ function still(progress, width, height, dark) {
         : [camera.cx + (camera.f * c[0]) / c[2], camera.cy - (camera.f * c[1]) / c[2], c[2]];
     };
     // The crowd, arms up and still: the side stands' rows and the stand behind the far goal
-    const ink = dark ? 'rgb(111,102,86)' : 'rgb(11,11,12)';
+    const ink = dark ? 'rgb(111,102,86)' : 'rgba(52,38,27,0.82)';
     const marks = [];
     const figure = (x, y, z) => {
       const p = at(x, y, z);
       if (!p || p[0] < -20 || p[0] > width + 20 || p[1] < -20 || p[1] > height + 20) return;
-      const h = Math.max(3, Math.round((camera.f * 1.6) / p[2]));
+      const h = Math.max(3, Math.round((camera.f * 1.3) / p[2]));
       const [fx, fy] = [Math.round(p[0]), Math.round(p[1])];
       const arm = Math.round(h * 0.2);
       marks.push(
@@ -156,10 +156,10 @@ function still(progress, width, height, dark) {
           `M${fx + arm} ${fy - Math.round(h * 0.4)}v-${Math.round(h * 0.45)}`,
       );
     };
-    for (let r = 0; r < SIDE_ROWS.length; r += 3) {
+    for (let r = 0; r < SIDE_ROWS.length; r += 2) {
       const [out, y] = SIDE_ROWS[r];
       for (const side of [-1, 1])
-        for (let z = SIDE_FROM; z < SIDE_TO; z += 5.6) figure(side * out, y, z);
+        for (let z = SIDE_FROM; z < SIDE_TO; z += 6) figure(side * out, y, z);
     }
     for (const [y, z] of STAND.tiers) {
       for (let x = -STAND.width; x < STAND.width; x += 4) figure(x, y, z);
@@ -167,7 +167,7 @@ function still(progress, width, height, dark) {
     out.push(`<path d='${marks.join('')}' stroke='${ink}' stroke-width='3'/>`);
     const fills = ['rgb(255,90,0)', dark ? 'rgb(246,241,232)' : 'rgb(255,252,247)'];
     for (const team of [0, 1]) {
-      const players = formation(team, 11);
+      const players = formation(team);
       const dots = [];
       for (let i = 0; i < players.length; i += 2) {
         const p = at(players[i], 0.9, players[i + 1]);
