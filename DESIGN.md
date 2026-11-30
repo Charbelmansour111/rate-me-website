@@ -225,28 +225,31 @@ a fill is a colour of the same table, `INK` in `src/motion/scene/world.ts`):
 The tunnel is near-black with orange light in both themes; the pitch a muted grass (`#b0bc9e` by
 day, `#080e09` by night). No flat grey anywhere in the drawing.
 
-**The match (WEBSITE 32, `src/motion/scene/match.ts`).** Positions from a short scripted pass
+**The match (WEBSITE 32, 36, `src/motion/scene/match.ts`).** Positions from a short scripted pass
 sequence, not physics: a pass, a touch, the next pass; each team's shape leans toward the ball and
-breathes, round the centre circle. One sprite per team (a disc, orange or cream, with an ink ring),
-made once a theme and drawn scaled; nothing is allocated a frame. 11 a side on a strong computer
-(8 or more cores), 7 on another, 5 on a phone or once the governor steps down, and from its second
-step a still formation.
+breathes, round the centre circle. Always eleven a side (WEBSITE 36): on a computer, a tablet and a
+phone, every session, all the way down the page; no smaller game, no still formation while the page
+moves, and nothing the governor may change. One sprite per team (a disc, orange or cream, with an
+ink ring), made once a theme and drawn scaled; nothing is allocated a frame. On a phone at four
+times slower CPU it holds 49 to 50 fps over a full scroll; drawing the pitch with its 22 players
+costs 3 to 5 ms there. Under reduced motion and to save data, the still of the pitch has the eleven
+of each side in their places. The canvas says `data-players="11v11"` (the tests).
 
-**The crowd (WEBSITE 33).** Side stands beyond both touchlines, six rows rising away from the pitch,
-and three tiers behind the far goal. Over the pitch the view widens, so the side stands fill the
-page's margins beside the panels at 1440 and 2576 (and a narrow stand shows on each edge of a phone);
-the header never covers them. The figures are bold silhouettes, larger than life so they read:
-solid ink on the light ground, cream on the dark, a head, shoulders and arms, an orange scarf on one
-in five, a flag (orange or cream) on one in nine; no faces, no club colours. Three sprite rows, one
-per phase of the wave (arms down, half up, up), made once a theme; each row of the stand is laid along
-in segments of 8 m, each the sprite row mapped onto it in perspective (one transform, one drawImage),
-its phase and a few pixels of bounce from a crest running along the row, the rows a little apart.
-Density: six rows a side on a strong computer, three on another, two on a phone; the governor halves
-it first, and from its second step the crowd stands still, arms up. Under reduced motion and to save
-data, the still of the pitch has the crowd arms up. Crisp, not smeared (WEBSITE 35): each phase is
-made at four sizes (2, 1, 1/2 and 1/4) and a row is drawn from the size nearest its height on the
-screen, at or above it, so a sprite is never enlarged nor shrunk past half; each segment holds whole
-figures, so none is cut where two segments meet. The same draws as before.
+**The crowd (WEBSITE 33, 36).** Side stands beyond both touchlines, four rows a side rising away
+from the pitch, well apart, and three tiers behind the far goal. Over the pitch the view widens, so
+the side stands fill the page's margins beside the panels at 1440 and 2576 (and a narrow stand shows
+on each edge of a phone); the header never covers them. People, not shapes (WEBSITE 36): a small
+head clear of the shoulders, a narrow torso with rounded shoulders, thin arms raised in the wave,
+room between them (2 m a figure, 2.6 m tall, a little larger than life so they read); a scarf on one
+in four, orange or cream; no faces, no flags, no club colours. A warm brown ink by day, lighter than
+black; by night a warm mid tone, quieter than the panels. Three sprite rows, one per phase of the wave
+(arms down, half up, up), each made at four sizes (2, 1, 1/2, 1/4) once a theme; each row of the
+stand is laid along in segments of 8 m holding whole figures, each segment the sprite row mapped onto
+it in perspective (one transform, one drawImage, from the size nearest its height on the screen),
+its phase and a few pixels of bounce from a crest running along the row. (Until WEBSITE 36 the
+mapping drew the sprite upside down: shoulders as bowls, heads under them.) Four rows a side on a
+computer, two on a phone; the governor's first step fades out every other row. Under reduced
+motion and to save data, the still of the pitch has the crowd arms up.
 
 **A phone held upright (WEBSITE 32).** The same world, composed for a tall screen, not a crop: a
 wider view across and a taller one, so the locker room shows more of its light strips above and its
@@ -266,11 +269,15 @@ SVG (`src/app/walk-stills.css`, written by `scripts/walk-stills.mjs` from the sa
 room at first paint; the pitch under reduced motion, to save data or on 2G (`<html
 data-walk-still>`, decided before the first paint), without JavaScript or should the code not load.
 
-**Quality governor.** The median of the last 90 frames: over 22 ms, the walk drops the glow, the
-flicker and the blooms (1), then its detail: tiles, vents, nets, the stands' ribs, the grass bands
-and the beams; the panels' colours then change once a stage (2), then half its resolution (3); after
-2 s under 18 ms it steps back. `walk-quality` in localStorage holds it (the tests). A first visit
-(nothing in sessionStorage yet) starts a step lighter, at 1, and steps up the same way (WEBSITE 35).
+**Quality governor (WEBSITE 36).** It judges the frames in windows of 5 s: when a window's median
+is over 22 ms it takes one step, and never steps back up in the session (sessionStorage keeps it, so
+the next page starts where this one ended). A first visit starts at full quality. What it may change,
+in this order and nothing else: (1) the crowd's density, every other row; (2) the glow, the tunnel's
+flicker, the blooms and the ball's and the pass's trails; (3) the pitch's secondary detail: faint
+lines, joints, nets, the stands' ribs, the grass bands and the beams (the panels' colours then change
+once a stage); (4) the canvas's resolution, halved. Each step fades in over 0.9 s, never a pop; the
+resolution's change crossfades from the last full frame. It never changes the players: eleven a
+side, playing. `walk-quality` in localStorage holds a step (the tests).
 
 **Budgets.** 0 image bytes. The walk's chunk under 40 KB gzipped; the stills under 15 KB gzipped
 (render-blocking CSS). The canvas at the screen's size, at twice its density at most on a computer,
@@ -569,7 +576,7 @@ simply there, drawn (`<html data-lines>` is set only by the motion code, `src/mo
   page is then complete and still.
 - A first visit (WEBSITE 35): nothing arrives or is worked out mid-scroll. The walk's world is built
   as its code starts, during the intro; the crowd's and players' sprites and every stage blend's
-  colours are made ahead in idle time; the walk starts a quality step lighter. The fonts are
+  colours are made ahead in idle time; the walk starts at full quality (WEBSITE 36). The fonts are
   self-hosted and preloaded (`display: optional` in Arabic), so nothing swaps. Each scene's panels
   are one steady compositor layer (`.walk-group`, `will-change: transform`): over the walk's canvas
   they were made layers by overlap, rebuilt and re-rastered whole each time an animation in them
