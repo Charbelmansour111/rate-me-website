@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 
-import { localePath, type Dictionary, type Locale } from '@/i18n';
+import type { Dictionary } from '@/i18n';
+import { localePath, type Locale } from '@/i18n/paths';
 import {
   composePhone,
   DIAL_CODES,
