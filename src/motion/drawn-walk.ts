@@ -119,7 +119,9 @@ export function startDrawnWalk(canvas: HTMLCanvasElement, signal: AbortSignal): 
   }
   const ctx = context;
   const page = canvas.parentElement!;
-  const mirror = root.dir === 'rtl';
+  // The walk is the same in Arabic as in English: mirroring the room would print the shirts'
+  // numbers backwards (the room is symmetrical, nothing needs the flip)
+  const mirror = false;
   const phone = matchMedia('(max-width: 47.99rem), (pointer: coarse)').matches;
 
   // Built once

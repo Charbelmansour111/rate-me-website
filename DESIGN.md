@@ -172,7 +172,8 @@ paper), through which one camera moves with the scroll behind the page. Not one 
 for it. Its world is lines in metres (`src/motion/scene/world.ts`), drawn on a canvas
 (`src/motion/drawn-walk.ts`); a phone held upright is composed for itself (the same world seen
 wider across, and from higher over the pitch so it fills the height), never a crop of the wide
-view. Arabic mirrors it, left to right.
+view. Arabic shows it as English does: the room is symmetrical, and a mirror would print the shirts'
+numbers backwards.
 Everything people read sits on panels in front of it, and the panels take the colours of the part of
 the walk behind them: warm and light in the locker room, charcoal in the tunnel, deep pitch green
 on the field. Thin pitch lines (a centre circle, corner arcs, a box corner, a dashed pass) tie the
