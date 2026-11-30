@@ -1,24 +1,34 @@
 'use client';
 
-import { useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 
-type Item = { q: string; a: string; privacyLink?: string };
+type Item = { q: string; shows: string; a: string; privacyLink?: string };
 
 /**
  * Questions that open in place. Each question is a button with aria-expanded; arrows, Home and End
  * move between them. A closed answer is hidden by CSS (.faq-panel), out of sight and out of reach
  * of the keyboard and screen readers; without JavaScript every answer is simply open.
+ *
+ * The board beside them (src/components/faq-play.tsx, WEBSITE 35) shows the last question opened
+ * that is still open, or its "?" when none is: data-show on the board, and the caption under it
+ * (aria-live, polite) says what it shows. Focus never moves.
  */
 export function FaqAccordion({ items, privacyHref }: { items: Item[]; privacyHref: string }) {
-  const [open, setOpen] = useState<ReadonlySet<number>>(new Set());
+  // The open questions, in the order they were opened
+  const [open, setOpen] = useState<readonly number[]>([]);
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
+  const shown = open.at(-1) ?? -1;
+
+  useEffect(() => {
+    const section = buttons.current[0]?.closest('section');
+    const board = section?.querySelector<SVGElement>('[data-faq-board]');
+    const caption = section?.querySelector('[data-faq-caption]');
+    if (board) board.dataset.show = shown < 0 ? '' : String(shown);
+    if (caption) caption.textContent = shown < 0 ? '' : items[shown].shows;
+  }, [shown, items]);
 
   function toggle(i: number) {
-    setOpen((was) => {
-      const next = new Set(was);
-      if (!next.delete(i)) next.add(i);
-      return next;
-    });
+    setOpen((was) => (was.includes(i) ? was.filter((k) => k !== i) : [...was, i]));
   }
   function onKey(event: KeyboardEvent, i: number) {
     const last = items.length - 1;
@@ -31,7 +41,7 @@ export function FaqAccordion({ items, privacyHref }: { items: Item[]; privacyHre
   return (
     <div className="faq border-t border-line">
       {items.map((item, i) => {
-        const expanded = open.has(i);
+        const expanded = open.includes(i);
         return (
           <div key={item.q} data-reveal="fade" data-open={expanded} className="faq-item">
             <h3>

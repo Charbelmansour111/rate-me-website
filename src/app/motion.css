@@ -157,22 +157,83 @@ html.lenis {
 }
 
 /* --- FAQ (src/components/faq-accordion.tsx) --- */
-/* The scoreboard in the empty column under the heading (src/components/faq-play.tsx): only where the
-   column stands beside the questions; on a phone it would only push them down */
+/* The scoreboard in the column under the heading (src/components/faq-play.tsx): beside the
+   questions on a computer; small, above them, on a phone (WEBSITE 35) */
 .faq-play {
-  display: none;
+  display: block;
+  width: 100%;
+  max-width: 9.5rem;
+  height: auto;
+  margin-top: 1.5rem;
 }
 @media (min-width: 64rem) {
   .faq-play {
-    display: block;
-    width: 100%;
     max-width: 21rem;
-    height: auto;
     margin-top: 3rem;
   }
 }
-[dir='rtl'] .faq-play {
-  scale: -1 1;
+/* What the board shows, in words; two lines held, so nothing moves when it changes */
+.faq-board-caption {
+  max-width: 21rem;
+  min-height: 2.8em;
+  margin-top: 0.5rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+/* One drawing at a time on the board's screen: the "?" until a question opens, then its own.
+   It crossfades, and its lines draw in (pathLength 1); the one leaving fades out at once. */
+.faq-art {
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.faq-art :is(path, circle, rect) {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transition: stroke-dashoffset 0.7s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.faq-board:is(:not([data-show]), [data-show='']) [data-art='none'],
+.faq-board[data-show='0'] [data-art='0'],
+.faq-board[data-show='1'] [data-art='1'],
+.faq-board[data-show='2'] [data-art='2'],
+.faq-board[data-show='3'] [data-art='3'],
+.faq-board[data-show='4'] [data-art='4'],
+.faq-board[data-show='5'] [data-art='5'],
+.faq-board[data-show='6'] [data-art='6'],
+.faq-board[data-show='7'] [data-art='7'] {
+  opacity: 1;
+  transition-duration: 0.35s;
+  :is(path, circle, rect) {
+    stroke-dashoffset: 0;
+  }
+}
+.faq-art-line {
+  stroke: var(--text);
+}
+.faq-art-accent {
+  stroke: var(--brand-orange);
+}
+.faq-art-fill {
+  fill: var(--brand-orange);
+}
+.faq-art-ball {
+  fill: var(--text);
+}
+.faq-art-text {
+  fill: var(--text);
+  font-size: 17px;
+  font-weight: 700;
+}
+.faq-art-mark {
+  fill: var(--brand-orange);
+  font-size: 44px;
+  font-weight: 700;
+}
+@media (prefers-reduced-motion: reduce) {
+  .faq-art,
+  .faq-art :is(path, circle, rect) {
+    transition: none;
+  }
 }
 /* Drawn by default: the motion code draws it in only where it can (src/motion/brush.ts) */
 .faq-play [data-brush-stroke] {
@@ -308,12 +369,12 @@ html:not([data-js]) .faq-panel > * {
 .tactics-pin {
   padding-block: clamp(1.5rem, 4vw, 3.5rem);
 }
-/* Three steps, 40vh apart from the section's top: the first starts a quarter of a screen after the
-   section comes in (src/motion/tactics.ts watches a line at 75% of the screen) */
+/* Three steps, 26vh apart from the section's top: the first as the section comes a quarter of the
+   way in, the last before the pin holds (src/motion/tactics.ts watches a line at 75% of the screen) */
 .tactics-marker {
   position: absolute;
-  top: calc(var(--i) * 40vh);
-  height: 40vh;
+  top: calc(var(--i) * 26vh);
+  height: 26vh;
   width: 1px;
   pointer-events: none;
 }
@@ -422,10 +483,11 @@ html:not([data-js]) .tactics-try + p {
 @media (prefers-reduced-motion: no-preference) {
   /* Pinned on large screens. data-js is set before paint, so nothing shifts later. */
   @media (min-width: 64rem) and (min-height: 44rem) {
-    /* As long as the steps need: the last starts as the pin takes hold, then the play runs for
-       the rest of the pinned scroll (about 0.8 of a screen). No stretch where nothing moves. */
+    /* Held for half a screen at most (WEBSITE 35: 0.6 is the limit): the three steps come as the
+       panel rises, the last as the pin takes hold, and the play runs while it holds. The pin adds
+       the section's height less the pin's own: (150vh - 4.5rem) - (100vh - 4.5rem) = 50vh. */
     [data-js] .tactics {
-      height: 170vh;
+      height: calc(150vh - 4.5rem);
     }
     [data-js] .tactics-pin {
       position: sticky;

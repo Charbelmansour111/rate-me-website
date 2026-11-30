@@ -292,26 +292,6 @@ export function HomePage({ locale }: { locale: Locale }) {
             </div>
           </section>
           <WalkGap />
-          <section id="faq" className="section" aria-labelledby="faq-title">
-            <div className="wrap">
-              <div className="panel grid gap-12 lg:grid-cols-[1fr_1.6fr]">
-                <PanelLines />
-                <div>
-                  <p data-reveal className="kicker">
-                    {t.faq.kicker}
-                  </p>
-                  <h2 data-reveal id="faq-title" className="display h2">
-                    {t.faq.title}
-                  </h2>
-                  <DrawnLine variant="underline" />
-                  <FaqPlay />
-                </div>
-                <FaqAccordion items={t.faq.items} privacyHref={localePath(locale, '/privacy')} />
-              </div>
-            </div>
-          </section>
-
-          <WalkGap />
           <section id="pre-register" className="section" aria-labelledby="form-title">
             <div className="wrap">
               <div data-reveal className="form-card panel band-host mx-auto max-w-3xl">
@@ -334,6 +314,30 @@ export function HomePage({ locale }: { locale: Locale }) {
                   shareUrl={site.url + localePath(locale)}
                   turnstileSiteKey={turnstileSiteKey()}
                 />
+              </div>
+            </div>
+          </section>
+          <WalkGap />
+          <section id="faq" className="section" aria-labelledby="faq-title">
+            <div className="wrap">
+              <div className="panel grid gap-12 lg:grid-cols-[1fr_1.6fr]">
+                <PanelLines />
+                <div>
+                  <p data-reveal className="kicker">
+                    {t.faq.kicker}
+                  </p>
+                  <h2 data-reveal id="faq-title" className="display h2">
+                    {t.faq.title}
+                  </h2>
+                  <DrawnLine variant="underline" />
+                  <FaqPlay
+                    mark={locale === 'ar' ? '؟' : '?'}
+                    tag={t.faq.items[1].shows}
+                    rtl={locale === 'ar'}
+                  />
+                  <p className="faq-board-caption" aria-live="polite" data-faq-caption />
+                </div>
+                <FaqAccordion items={t.faq.items} privacyHref={localePath(locale, '/privacy')} />
               </div>
             </div>
           </section>

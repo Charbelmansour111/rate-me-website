@@ -1,4 +1,5 @@
-type FaqItem = { q: string; a: string; privacyLink?: string };
+/** A question, its answer, and what the FAQ's board shows for it (WEBSITE 35). */
+type FaqItem = { q: string; shows: string; a: string; privacyLink?: string };
 
 export const en = {
   meta: {
@@ -331,36 +332,44 @@ export const en = {
     items: [
       {
         q: 'Who is Rate Me for?',
+        shows: 'For coaches, assistant coaches and academies',
         a: 'Football coaches, assistant coaches and academies. Players join through their coach’s team, to see their calendar and what their coach shares with them.',
       },
       {
         q: 'Is it free for players?',
+        shows: 'Free for players',
         a: 'Yes, players do not pay. They join through their coach’s team, so there is nothing for them to sign up for here.',
       },
       {
         q: 'Do parents see their child’s progress?',
+        shows: 'A monthly report the player can share with their parents',
         a: 'Yes, through a monthly report. The coach publishes a PDF for each player with attendance, match stats, the coach’s rating and notes, and the player can share it with their parents. Parents do not have their own accounts.',
       },
       {
         q: 'When does it launch?',
+        shows: 'No date yet: Lebanon first, and an email when early access opens',
         a: 'There is no public date yet. Lebanon comes first. Pre-register and we will email you when early access opens.',
       },
       {
         q: 'Can I give players roles in a drill?',
+        shows: 'A role with the ball, and one without it',
         a: 'Yes. The coach gives each player a role for when we have the ball, such as support, run or finisher, and one for when they have it, such as press, cover or zone. A player on Smart reads the play on its own.',
       },
       {
         q: 'Which devices does it run on?',
+        shows: 'iPhone and Android phones',
         a: 'We are building it for iPhone and Android phones.',
       },
       {
         q: 'How is my data used?',
+        shows: 'Used for the launch and the community only, never sold',
         a: 'To tell you about the launch and the coaches community, nothing else. We do not sell it. You can unsubscribe or ask us to delete it at any time.',
         privacyLink: 'Read the privacy policy',
       },
       {
         q: 'How do I join the community?',
-        a: 'Pre-register below. After you sign up you get the community link here, or by email once the community opens.',
+        shows: 'Pre-register, then the community link',
+        a: 'Pre-register above. After you sign up you get the community link here, or by email once the community opens.',
       },
     ] as FaqItem[],
   },
