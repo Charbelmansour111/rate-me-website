@@ -209,16 +209,25 @@ and each alcove's lines go into one small path and one stroke (a few dozen draws
 strips' glow is a wide faint stroke under each, never a shadow. The alcoves' depth lines, the
 shirts' hangers and the floor's joints are detail: the first the quality governor drops.
 
-**The match and the crowd (WEBSITE 32, `src/motion/scene/match.ts`).** Positions from a short
-scripted pass sequence, not physics: a pass, a touch, the next pass; each team's shape leans toward
-the ball and breathes. One sprite per team (a disc, orange or cream, with an ink ring) and one sprite
-row for the crowd (a head and shoulders, and the same with arms up), made once a theme and drawn
-scaled; nothing is allocated a frame. Its size follows the device and the governor: 11 a side on a
-strong computer (8 or more cores), 7 on another, 5 on a phone or once the governor steps down, and
-from its second step a still formation and a still crowd. The crowd fills the stand behind the far
-goal in segments, each lifted and its arms up as the wave passes; fewer segments and tiers on a
-phone. Under reduced motion and to save data the still of the pitch has the teams placed and the
-crowd still.
+**The match (WEBSITE 32, `src/motion/scene/match.ts`).** Positions from a short scripted pass
+sequence, not physics: a pass, a touch, the next pass; each team's shape leans toward the ball and
+breathes, round the centre circle. One sprite per team (a disc, orange or cream, with an ink ring),
+made once a theme and drawn scaled; nothing is allocated a frame. 11 a side on a strong computer
+(8 or more cores), 7 on another, 5 on a phone or once the governor steps down, and from its second
+step a still formation.
+
+**The crowd (WEBSITE 33).** Side stands beyond both touchlines, six rows rising away from the pitch,
+and three tiers behind the far goal. Over the pitch the view widens, so the side stands fill the
+page's margins beside the panels at 1440 and 2576 (and a narrow stand shows on each edge of a phone);
+the header never covers them. The figures are bold silhouettes, larger than life so they read:
+solid ink on the light ground, cream on the dark, a head, shoulders and arms, an orange scarf on one
+in five, a flag (orange or cream) on one in nine; no faces, no club colours. Three sprite rows, one
+per phase of the wave (arms down, half up, up), made once a theme; each row of the stand is laid along
+in segments of 8 m, each the sprite row mapped onto it in perspective (one transform, one drawImage),
+its phase and a few pixels of bounce from a crest running along the row, the rows a little apart.
+Density: six rows a side on a strong computer, three on another, two on a phone; the governor halves
+it first, and from its second step the crowd stands still, arms up. Under reduced motion and to save
+data, the still of the pitch has the crowd arms up.
 
 **A phone held upright (WEBSITE 32).** The same world, composed for a tall screen, not a crop: a
 wider view across and a taller one, so the locker room shows more of its light strips above and its
@@ -269,23 +278,25 @@ same size. (The first visit's intro of WEBSITE 25 is gone: there is nothing to w
 
 ### The stages
 
-The scenes tint only the drawing behind the page (WEBSITE 32): the UI keeps one palette per theme
-from top to bottom, with no green anywhere in it. `src/config/stages.ts` gives every part of the page
-the same tokens (`--st-*` custom properties, copied into `src/app/palette.css`, kept equal by
-`tests/unit/stages.test.ts`), which the panels pass on to their cards, text accents, borders and
-buttons, and the header takes too.
+The scenes tint only the drawing behind the page: no green anywhere in the UI. The UI has two
+palettes, and each part of the page takes one by the scene behind it (`src/config/stages.ts`, `--st-*`
+custom properties copied into `src/app/palette.css`, kept equal by `tests/unit/stages.test.ts`);
+panels pass them on to their cards, text accents, borders, buttons, chips and bands, and the header
+takes them too.
 
-| Theme | The UI                                                                                          |
-| ----- | ----------------------------------------------------------------------------------------------- |
-| Light | Cream `#f6efe3`, dark text `#0b0b0c`, muted `#4f463b`, orange (`#c44300`, small text `#9a3300`) |
-| Dark  | The tactics panel's near-black `#0f0e0d`, cream text `#f6f1e8`, muted `#bdb5a8`, orange         |
+| Palette    | The UI                                                                                                                   |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Cream      | `#f6efe3`, dark text `#0b0b0c`, muted `#4f463b`, orange (`#c44300`, small text `#9a3300`); bands orange and light orange |
+| Near-black | The tactics panel's `#0f0e0d`, cream text `#f6f1e8`, muted `#bdb5a8`, orange; bands orange and cream                     |
 
-The stage system stays (it is still what writes the colours on the panels on the screen, never on
-`<html>`), but with one palette on both sides of every boundary there is nothing to blend and
-nothing is written while scrolling. The unit test checks AA (4.5:1 for text, 3:1 for outlines and
-large orange) for every stage in both themes and 500 points along the walk, and that no UI token is
-green; the end-to-end test samples every panel, the form, the header and the footer top to bottom.
-The footer stays on its own dark base (below).
+The dark theme is near-black all the way. The light theme is cream, but in the tunnel, which is dark
+in both themes (WEBSITE 33), its panels are near-black too: into and out of the tunnel they blend in
+the stage's steps (60 over the walk, written only on the panels on the screen and the header, never
+on `<html>`), the text pushed lighter or darker wherever a blend would put it under AA. The unit
+test checks AA (4.5:1 for text, 3:1 for outlines and large orange) for every stage in both themes,
+every blend in 100 steps and 500 points along the walk, and that no UI token is green; the header's
+text passes over its see-through bar on a black and a white pixel alike. The footer stays on its own
+dark base (below). The phones' screens inside the panels stay as they are.
 
 ### Neutral
 
@@ -464,19 +475,20 @@ the panels (WEBSITE 32): the open gaps are the walk alone.
 | `band`      | a thick roller band on about three panels in four (below)         | as it comes in                                     |
 | `rule`      | the footer's top                                                  | as it comes in                                     |
 
-**Bands.** As on the tactics panel: a wide stroke with thin ridges of lighter and darker paint, in
-orange or the second colour (cream on the dark panels, a soft tan on the light ones). Each band takes
-a place on its panel (`top-end`, `bottom-start`, `start`, `bottom`, or `heading`: long and faint
-behind the heading) and its own tokens: angle, length (a share of the panel) and thickness. Every
-panel's differs, so nothing repeats: the hero a low orange band at the bottom-start and a cream one
-in the top-end corner; the why panel a steep band on its start edge; the app's screens a cream band
-along the bottom; the community a long faint band behind its heading and a cream corner; the form
-one small band in a corner; the tactics panel its own strokes. The features and the questions have
-none. A band sits under the panel's content (the panel is isolated) in its padding, never over its
-words; Arabic mirrors its angle and its path. A phone shows them at 55% thickness and drops the
-second band of a panel.
+**Bands (WEBSITE 33).** As on the tactics panel and its size: a band about 100 px thick (78 for a
+panel's second one), solid paint, never a tint: brand orange `#ff5a00` with thin ridges of lighter and
+darker orange, or the panel's second colour (cream on a near-black panel, a light orange on a cream
+one, where cream would not show) with lighter ridges. Each sits half over its panel's edge, under
+the panel's content, so the half that shows lies in the padding and never covers a word: in a corner
+(`top-end`, `bottom-start`), along the bottom, or nearly upright along a side (`start`, `end`),
+turned about its middle. Each panel its own: the hero a long orange band low at the bottom-start and
+a cream one in the top-end corner; the why panel an upright one on its start edge; the app's screens
+a cream band along the bottom; the community an upright one on its end edge and a cream one at the
+bottom-start; the form one small band in a corner; the tactics panel its own strokes. The features
+and the questions have none. Arabic mirrors their place, angle and path; a phone shows them at 55%
+thickness and drops each panel's second. The underline under a heading is the same solid orange.
 
-Tokens: `--drawn-underline` 9px, `--drawn-corner` 5px, `--drawn-button` 3px, `--band-cream`,
+Tokens: `--drawn-underline` 9px, `--drawn-corner` 5px, `--drawn-button` 3px, `--band-cream` (the panel's `--st-band`),
 `--band-scale`, `--drawn-time` 0.8s. Under reduced motion and without JavaScript every line is
 simply there, drawn (`<html data-lines>` is set only by the motion code, `src/motion/lines.ts`).
 
