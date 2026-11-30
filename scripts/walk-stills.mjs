@@ -25,7 +25,7 @@ import {
   traceLine,
   WIDTHS,
 } from '../src/motion/scene/world.ts';
-import { formation, STAND } from '../src/motion/scene/match.ts';
+import { formation, SIDE_FROM, SIDE_ROWS, SIDE_TO, STAND } from '../src/motion/scene/match.ts';
 
 const world = buildWorld();
 const { points, lines, fills } = world;
@@ -137,15 +137,30 @@ function still(progress, width, height, dark) {
         ? null
         : [camera.cx + (camera.f * c[0]) / c[2], camera.cy - (camera.f * c[1]) / c[2], c[2]];
     };
-    const crowd = dark ? [245, 236, 217, 0.45] : [11, 11, 12, 0.3];
-    const heads = [];
-    for (const [y, z] of STAND.tiers) {
-      for (let x = -STAND.width + 2; x < STAND.width; x += 4) {
-        const p = at(x, y + 0.6, z);
-        if (p) heads.push(`M${Math.round(p[0] - 1.5)} ${Math.round(p[1])}h3`);
-      }
+    // The crowd, arms up and still: the side stands' rows and the stand behind the far goal
+    const ink = dark ? 'rgb(239,230,214)' : 'rgb(11,11,12)';
+    const marks = [];
+    const figure = (x, y, z) => {
+      const p = at(x, y, z);
+      if (!p || p[0] < -20 || p[0] > width + 20 || p[1] < -20 || p[1] > height + 20) return;
+      const h = Math.max(3, Math.round((camera.f * 1.6) / p[2]));
+      const [fx, fy] = [Math.round(p[0]), Math.round(p[1])];
+      const arm = Math.round(h * 0.2);
+      marks.push(
+        `M${fx} ${fy}v-${Math.round(h * 0.45)}M${fx} ${fy - Math.round(h * 0.7)}h0` +
+          `M${fx - arm} ${fy - Math.round(h * 0.4)}v-${Math.round(h * 0.45)}` +
+          `M${fx + arm} ${fy - Math.round(h * 0.4)}v-${Math.round(h * 0.45)}`,
+      );
+    };
+    for (let r = 0; r < SIDE_ROWS.length; r += 3) {
+      const [out, y] = SIDE_ROWS[r];
+      for (const side of [-1, 1])
+        for (let z = SIDE_FROM; z < SIDE_TO; z += 4.4) figure(side * out, y, z);
     }
-    out.push(`<path d='${heads.join('')}' stroke='${rgba(crowd)}' stroke-width='3'/>`);
+    for (const [y, z] of STAND.tiers) {
+      for (let x = -STAND.width; x < STAND.width; x += 3.2) figure(x, y, z);
+    }
+    out.push(`<path d='${marks.join('')}' stroke='${ink}' stroke-width='3'/>`);
     const fills = ['rgb(255,90,0)', dark ? 'rgb(246,241,232)' : 'rgb(255,252,247)'];
     for (const team of [0, 1]) {
       const players = formation(team, 11);

@@ -1,6 +1,15 @@
 import { sceneAt } from '@/config/journey.config';
 
-import { createMatch, playMatch, STAND, type Match } from './scene/match';
+import {
+  createMatch,
+  playMatch,
+  SEGMENT,
+  SIDE_FROM,
+  SIDE_ROWS,
+  SIDE_TO,
+  STAND,
+  type Match,
+} from './scene/match';
 import {
   buildWorld,
   DEPTHS,
@@ -78,9 +87,15 @@ const GROUNDS = Array.from({ length: STEPS + 1 }, (_, d) =>
     ),
   ),
 );
-/** The crowd's sprite rows: figures 16 px apart, two frames (arms down, arms up). */
-const CROWD_W = 640;
-const CROWD_H = 40;
+/**
+ * The crowd's sprite rows (WEBSITE 33): figures 20 px apart (1.6 m in the stands: drawn larger than life, so they read), in three phases
+ * of the wave: arms down, arms half up, arms up; 64 px tall for 3.2 m.
+ */
+const CROWD_W = 720;
+const CROWD_H = 64;
+const FIGURE = 20;
+const FIGURE_M = 1.6;
+const FIGURE_H = 3.2;
 
 export type DrawnWalk = { quality(): number };
 
@@ -134,8 +149,7 @@ export function startDrawnWalk(canvas: HTMLCanvasElement, signal: AbortSignal): 
   // The match's sprites (WEBSITE 32): a player of each team, and the crowd's row of figures, still
   // and with arms up; made once a theme, drawn scaled
   const sprites = [document.createElement('canvas'), document.createElement('canvas')];
-  const crowdDown = document.createElement('canvas');
-  const crowdUp = document.createElement('canvas');
+  const crowd = [0, 1, 2].map(() => document.createElement('canvas'));
   let spriteTheme = '';
   let match: Match | undefined;
   const hardware = navigator.hardwareConcurrency || 4;
@@ -160,37 +174,55 @@ export function startDrawnWalk(canvas: HTMLCanvasElement, signal: AbortSignal): 
       s.strokeStyle = team === 0 ? ink : dark ? '#0b0b0c' : '#3a3530';
       s.stroke();
     });
-    const figure = dark ? 'rgba(245, 236, 217, 0.5)' : 'rgba(11, 11, 12, 0.34)';
-    for (const [row, arms] of [
-      [crowdDown, false],
-      [crowdUp, true],
-    ] as const) {
+    // Solid silhouettes: ink on the light ground, cream on the dark; a scarf now and then, a flag
+    const figure = dark ? '#efe6d6' : '#0b0b0c';
+    const flags = ['#ff5a00', dark ? '#f6f1e8' : '#ff8a3d'];
+    crowd.forEach((row, phase) => {
       row.width = CROWD_W;
       row.height = CROWD_H;
       const c = row.getContext('2d')!;
       c.clearRect(0, 0, CROWD_W, CROWD_H);
-      c.strokeStyle = figure;
-      c.fillStyle = figure;
-      c.lineWidth = 2;
       c.lineCap = 'round';
-      for (let x = 8; x < CROWD_W; x += 16) {
-        const y = 22 + ((x * 7) % 5);
+      for (let i = 0; i * FIGURE < CROWD_W; i++) {
+        const x = i * FIGURE + FIGURE / 2;
+        const y = 26 + ((i * 7) % 4);
+        c.fillStyle = figure;
+        c.strokeStyle = figure;
+        // Head and shoulders
         c.beginPath();
-        c.arc(x, y - 7, 4, 0, Math.PI * 2);
+        c.arc(x, y, 5.5, 0, Math.PI * 2);
         c.fill();
         c.beginPath();
-        c.arc(x, y + 8, 7, Math.PI, 0);
-        c.stroke();
-        if (arms) {
+        c.ellipse(x, y + 22, 9, 15, 0, Math.PI, 0);
+        c.fill();
+        // Arms: down, half up, up
+        c.lineWidth = 3.2;
+        const reach = [0, 0.55, 1][phase];
+        if (reach) {
           c.beginPath();
-          c.moveTo(x - 6, y + 4);
-          c.lineTo(x - 8, y - 10);
-          c.moveTo(x + 6, y + 4);
-          c.lineTo(x + 8, y - 10);
+          c.moveTo(x - 7, y + 11);
+          c.lineTo(x - 7 - 4 * (1 - reach), y + 11 - 20 * reach);
+          c.moveTo(x + 7, y + 11);
+          c.lineTo(x + 7 + 4 * (1 - reach), y + 11 - 20 * reach);
           c.stroke();
         }
+        // A scarf every fifth, a flag every ninth (held up with the wave)
+        if (i % 5 === 2) {
+          c.fillStyle = '#ff5a00';
+          c.fillRect(x - 7, y + 6, 14, 4);
+        }
+        if (i % 9 === 4) {
+          const top = y - 4 - 14 * reach;
+          c.lineWidth = 2;
+          c.beginPath();
+          c.moveTo(x + 8, y + 18);
+          c.lineTo(x + 8, top);
+          c.stroke();
+          c.fillStyle = flags[(i >> 3) % 2];
+          c.fillRect(x + 8, top, 13, 9);
+        }
       }
-    }
+    });
   }
 
   /** A lamp's bloom: a soft round light, made once, drawn scaled. */
@@ -467,45 +499,86 @@ export function startDrawnWalk(canvas: HTMLCanvasElement, signal: AbortSignal): 
   }
 
   /**
-   * The crowd behind the far goal: one sprite row of figures (a head and shoulders), and the same
-   * row with arms up, made once a theme; each tier drawn in segments, each lifted and its arms up
-   * as a wave runs along. Fewer segments and tiers on a phone.
+   * One row of the crowd from (x0, z0) to (x1, z1) at height y, in segments of SEGMENT m: each
+   * segment the sprite row laid along it in perspective (one transform, one drawImage), its phase
+   * and its bounce from the wave. Nothing is allocated.
    */
-  function drawStand(now: number, weight: number) {
-    paintSprites();
-    const segments = phone ? 4 : 8;
-    const tiers = phone ? 2 : STAND.tiers.length;
-    const t = level >= 2 ? 0 : now / 1000;
-    ctx.globalAlpha = weight;
-    for (let tier = 0; tier < tiers; tier++) {
-      const [y, z] = STAND.tiers[tier];
-      for (let s = 0; s < segments; s++) {
-        const x0 = -STAND.width + (s * 2 * STAND.width) / segments;
-        const x1 = x0 + (2 * STAND.width) / segments;
-        if (!project(x0, y, z)) continue;
-        const ax = point[0];
-        const ay = point[1];
-        if (!project(x1, y, z)) continue;
-        const left = Math.min(ax, point[0]);
-        const wide = Math.abs(point[0] - ax);
-        const tall = (wide * CROWD_H) / (CROWD_W / segments);
-        // The wave: a crest running along the stand, the tiers a little apart
-        const crest = Math.sin(t * 2.6 - s * 0.9 - tier * 0.5);
-        const up = crest > 0.55;
-        const lift = Math.max(0, crest) * tall * 0.16;
-        ctx.drawImage(
-          up ? crowdUp : crowdDown,
-          (s * CROWD_W) / segments,
-          0,
-          CROWD_W / segments,
-          CROWD_H,
-          left,
-          ay - tall - lift,
-          wide,
-          tall,
-        );
-      }
+  function crowdRow(
+    x0: number,
+    z0: number,
+    x1: number,
+    z1: number,
+    y: number,
+    row: number,
+    t: number,
+    still: boolean,
+  ) {
+    const length = Math.hypot(x1 - x0, z1 - z0);
+    const segments = Math.max(1, Math.round(length / SEGMENT));
+    const source = (length / segments / FIGURE_M) * FIGURE;
+    for (let k = 0; k < segments; k++) {
+      const a = k / segments;
+      const b = (k + 1) / segments;
+      if (!project(x0 + (x1 - x0) * a, y, z0 + (z1 - z0) * a)) continue;
+      const ax = point[0];
+      const ay = point[1];
+      if (!project(x0 + (x1 - x0) * b, y, z0 + (z1 - z0) * b)) continue;
+      const bx = point[0];
+      const by = point[1];
+      // Off the screen: nothing to draw
+      if (Math.max(ax, bx) < 0 || Math.min(ax, bx) > width || Math.max(ay, by) < 0) continue;
+      const mx = x0 + (x1 - x0) * (a + b) * 0.5;
+      const mz = z0 + (z1 - z0) * (a + b) * 0.5;
+      if (!project(mx, y + FIGURE_H, mz)) continue;
+      const tx = point[0];
+      const ty = point[1];
+      if (!project(mx, y, mz)) continue;
+      const ux = tx - point[0];
+      const uy = ty - point[1];
+      // The wave: a crest along the row, the rows a little apart; up, half, down, and a bounce
+      const crest = still ? 1 : Math.sin(t * 3 - k * 0.55 - row * 0.4);
+      const phase = crest > 0.45 ? 2 : crest > -0.2 ? 1 : 0;
+      const bounce = still ? 0 : Math.max(0, crest) * 3;
+      const sx = ((k * 137 + row * 61) % (CROWD_W - source)) | 0;
+      const ma = (bx - ax) / source;
+      const mb = (by - ay) / source;
+      const mc = ux / CROWD_H;
+      const md = uy / CROWD_H;
+      ctx.setTransform(
+        scale * ma,
+        scale * mb,
+        scale * mc,
+        scale * md,
+        scale * (ax - mc * CROWD_H),
+        scale * (ay - md * CROWD_H - bounce),
+      );
+      ctx.drawImage(crowd[phase], sx, 0, source, CROWD_H, 0, 0, source, CROWD_H);
     }
+  }
+
+  /**
+   * The crowd (WEBSITE 33): the side stands beyond each touchline, rising in rows, and a stand
+   * behind the far goal. Full on a strong computer, half on another, a narrow stand a side on a
+   * phone; the governor thins it first, and from its second step it stands still, arms up.
+   */
+  function drawCrowd(now: number, weight: number) {
+    paintSprites();
+    const still = level >= 2;
+    const t = now / 1000;
+    const every = phone ? 4 : level >= 1 || hardware < 8 ? 2 : 1;
+    const rows = phone ? 2 : SIDE_ROWS.length;
+    ctx.globalAlpha = weight;
+    // The far rows first, so the near ones stand in front
+    for (let r = rows - 1; r >= 0; r -= every) {
+      const [out, y] = SIDE_ROWS[r];
+      for (const s of [-1, 1]) crowdRow(s * out, SIDE_TO, s * out, SIDE_FROM, y, r, t, still);
+    }
+    const tiers = phone ? 2 : STAND.tiers.length;
+    for (let tier = tiers - 1; tier >= 0; tier--) {
+      const [y, z] = STAND.tiers[tier];
+      crowdRow(-STAND.width, z, STAND.width, z, y, tier + 10, t, still);
+    }
+    ctx.setTransform(scale, 0, 0, scale, 0, 0);
     ctx.globalAlpha = 1;
   }
 
@@ -576,7 +649,7 @@ export function startDrawnWalk(canvas: HTMLCanvasElement, signal: AbortSignal): 
       fillScene(SCENE.pitch, weights[SCENE.pitch], shade);
       if (level < 2) drawBeams(weights[SCENE.pitch], dark);
       strokeScene(SCENE.pitch, weights[SCENE.pitch], shade, 1);
-      if (level < 2 && camera.z > PLACE.mouth - 6) drawStand(now, weights[SCENE.pitch]);
+      if (camera.z > PLACE.mouth - 6) drawCrowd(now, weights[SCENE.pitch]);
       if (camera.z > PLACE.mouth - 6) drawMatch(now, shade, weights[SCENE.pitch]);
     }
     ctx.restore();

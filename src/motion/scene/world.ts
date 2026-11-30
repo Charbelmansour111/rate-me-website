@@ -840,7 +840,9 @@ export function cameraAt(
   out.z = at(2) + (tall ? pitchPart * 5 : 0);
   out.tilt = at(3) + (tall ? pitchPart * 0.36 : 0);
   out.yaw = at(4);
-  out.f = tall ? width * 1.02 : Math.min(width * 0.62, height * 1.02);
+  // Over the pitch the view widens (WEBSITE 33), so the side stands and their crowd come into the
+  // page's margins beside the panels (a narrow stand on each edge of a phone)
+  out.f = (tall ? width * 1.02 : Math.min(width * 0.62, height * 1.02)) * (1 - 0.34 * pitchPart);
   out.cx = width / 2;
   out.cy = height * 0.5;
   out.mirror = mirror;

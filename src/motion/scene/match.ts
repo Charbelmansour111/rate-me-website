@@ -153,6 +153,20 @@ export function playMatch(match: Match, time: number) {
   return match;
 }
 
+/**
+ * The side stands (WEBSITE 33): rows of the crowd beyond each touchline, rising away from the pitch
+ * along the stands of ./world.ts (from 1.2 m up at 40 m out to 14 m up at 56 m out), from near the
+ * near goal to past the far one. Each [x out from the middle, y]: the lowest row first.
+ */
+export const SIDE_ROWS: readonly (readonly [number, number])[] = Array.from(
+  { length: 6 },
+  (_, k) => [40 + k * 3.2, 1.2 + k * 2.6],
+);
+/** Where the side stands run along the pitch (z), and the length a crowd segment covers (m). */
+export const SIDE_FROM = 52;
+export const SIDE_TO = 162;
+export const SEGMENT = 8;
+
 /** The crowd's stand behind the far goal: its tiers (y, z), and its width (x from -W to W). */
 export const STAND = {
   width: 38,

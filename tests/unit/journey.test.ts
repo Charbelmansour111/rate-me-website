@@ -163,7 +163,8 @@ describe('the walk, drawn (WEBSITE 31)', () => {
     expect(css).toContain('data:image/svg+xml');
     expect(css).not.toMatch(/\.(webp|avif|png|jpe?g)/);
     // Render-blocking: kept small
-    expect(gzipSync(css).length).toBeLessThan(12_000);
+    // Render-blocking: kept small (WEBSITE 33: 15 KB with the crowd, arms up)
+    expect(gzipSync(css).length).toBeLessThan(15_000);
   });
 });
 
