@@ -1,0 +1,127 @@
+/* --- The drawn lines (src/components/drawn-line.tsx, WEBSITE 31) ---
+   Tokens: how thick, what colour, how long the draw. Each variant sets its own; a panel's stage
+   colours flow in through --accent and --chalk. */
+:root {
+  --drawn-time: 0.8s;
+  --drawn-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --drawn-underline: 9px;
+  --drawn-corner: 5px;
+  --drawn-divider: 12px;
+  --drawn-button: 3px;
+  --drawn-band: 120px;
+}
+@media (max-width: 47.99rem) {
+  :root {
+    --drawn-underline: 6px;
+    --drawn-divider: 8px;
+    --drawn-corner: 4px;
+  }
+}
+.drawn {
+  display: block;
+  overflow: visible;
+  pointer-events: none;
+  /* The wipe: the whole line, unless the motion code holds it back (below) */
+  clip-path: inset(-50% -2% -50% -2%);
+}
+.drawn path {
+  fill: none;
+  stroke: var(--drawn-colour, var(--accent));
+  stroke-width: var(--drawn-width, 4px);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* In Arabic the line runs the other way, and draws from the right */
+[dir='rtl'] .drawn {
+  scale: -1 1;
+}
+
+/* Under a heading: in its own space, below the words */
+.drawn-underline {
+  --drawn-width: var(--drawn-underline);
+  width: min(11rem, 55%);
+  height: 0.9rem;
+  margin-top: 0.6rem;
+}
+/* On a card's corners, in the edge of its padding, clear of its words (the card is positioned) */
+.drawn-corner {
+  --drawn-width: var(--drawn-corner);
+  position: absolute;
+  inset: 0.45rem;
+  width: calc(100% - 0.9rem);
+  height: calc(100% - 0.9rem);
+  z-index: 2;
+}
+/* Across an open gap */
+.drawn-divider {
+  --drawn-width: var(--drawn-divider);
+  --drawn-colour: color-mix(in srgb, var(--brand-orange) 55%, transparent);
+  position: absolute;
+  inset: 22% 6%;
+  width: 88%;
+  height: 56%;
+}
+/* Every other gap's band leans the other way */
+.walk-gap:nth-of-type(even) .drawn-divider {
+  rotate: x 180deg;
+}
+/* What carries a line holds it */
+.btn,
+.walk-gap {
+  position: relative;
+}
+/* In a button's lower padding */
+.drawn-button {
+  --drawn-width: var(--drawn-button);
+  --drawn-colour: currentColor;
+  position: absolute;
+  inset: auto 14% 0.4rem;
+  width: 72%;
+  height: 0.5rem;
+}
+/* Behind a block's content: faint, and under it (the block is isolated) */
+.drawn-band {
+  --drawn-width: var(--drawn-band);
+  --drawn-colour: color-mix(in srgb, var(--accent) 9%, transparent);
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+}
+.drawn-block {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+}
+/* A thin line across (the footer's top) */
+.drawn-rule {
+  --drawn-width: 3px;
+  width: 100%;
+  height: 12px;
+}
+@media (max-width: 47.99rem) {
+  /* A phone: fewer lines */
+  .drawn-band {
+    display: none;
+  }
+}
+
+/* With motion (the motion code sets data-lines): drawn in once as they come, or on hover */
+:root[data-lines='live'] .drawn {
+  transition: clip-path var(--drawn-time) var(--drawn-ease);
+}
+:root[data-lines='live']
+  :is(.drawn-underline, .drawn-divider, .drawn-band, .drawn-rule):not([data-in]) {
+  clip-path: inset(-50% 102% -50% -2%);
+}
+@media (hover: hover) and (pointer: fine) {
+  :root[data-lines='live'] :is(.drawn-corner, .drawn-button) {
+    clip-path: inset(-50% 102% -50% -2%);
+    transition-duration: 0.45s;
+  }
+  :root[data-lines='live'] :is(:hover, :focus-visible) > :is(.drawn-corner, .drawn-button),
+  :root[data-lines='live'] :focus-within > .drawn-corner {
+    clip-path: inset(-50% -2% -50% -2%);
+  }
+}

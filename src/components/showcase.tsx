@@ -6,6 +6,7 @@ import { looks, screens, type Screen, type ScreenId, type ViewId } from '@/confi
 import { getDictionary, type Locale } from '@/i18n';
 
 import { PanelLines } from './pitch-lines';
+import { DrawnLine } from './drawn-line';
 import { ShowcaseTabs, type Slide } from './showcase-tabs';
 
 const EXTENSIONS = ['webp', 'png', 'jpg'];
@@ -89,6 +90,7 @@ export function Showcase({ locale }: { locale: Locale }) {
           <h2 data-reveal id="inside-title" className="display h2">
             {t.showcase.title}
           </h2>
+          <DrawnLine variant="underline" />
           <ShowcaseTabs views={views} t={t.showcase.controls} preRegister="#pre-register" />
           {t.features.inEnglish && <p className="showcase-lang">{t.features.inEnglish}</p>}
         </div>

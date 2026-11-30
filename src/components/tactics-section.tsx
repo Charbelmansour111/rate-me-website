@@ -17,6 +17,7 @@ import {
 } from '@/motion/tactics-data';
 
 import { BrushStrokes } from './brush-strokes';
+import { DrawnLine } from './drawn-line';
 import { PanelLines } from './pitch-lines';
 import { TacticsRoles } from './tactics-roles';
 
@@ -56,6 +57,7 @@ export function TacticsSection({ locale }: { locale: Locale }) {
               <h2 data-reveal id="tactics-title" className="display h2">
                 {t.tactics.title}
               </h2>
+              <DrawnLine variant="underline" />
               {!released && (
                 <p className="mt-4">
                   <span className="rounded-full border-[1.5px] border-accent bg-tint px-3 py-0.5 text-sm font-semibold text-accent-text">

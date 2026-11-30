@@ -450,7 +450,7 @@ test('cards: a light and a lean follow the mouse; touch screens only get the rev
 }) => {
   await page.goto('/', { waitUntil: 'networkidle' });
   await expect(page.locator('html')).toHaveAttribute('data-journey', 'on');
-  const why = page.locator('#why-title + ul [data-spotlight]');
+  const why = page.locator('#why-title ~ ul [data-spotlight]');
   await expect(why).toHaveCount(3);
   // Every feature card has its photo in the same shape (the carousel: tests/e2e/chrome.spec.ts)
   for (const art of await page.locator('#features .feature-photo').all()) {
@@ -884,4 +884,85 @@ test.describe('without JavaScript', () => {
       await expect(answer).toBeVisible();
     }
   });
+});
+
+test.describe('the drawn lines (WEBSITE 31)', () => {
+  test('one system: under headings, on cards, across gaps, in buttons, behind two blocks', async ({
+    page,
+    isMobile,
+  }) => {
+    await page.goto('/', { waitUntil: 'networkidle' });
+    const count = (variant: string) => page.locator(`[data-drawn="${variant}"]`).count();
+    expect(await count('underline')).toBeGreaterThanOrEqual(6);
+    expect(await count('divider')).toBe(8);
+    expect(await count('corner')).toBeGreaterThanOrEqual(3);
+    expect(await count('button')).toBeGreaterThanOrEqual(1);
+    expect(await count('band')).toBe(2);
+    expect(await count('rule')).toBe(1);
+    // Decorative, never in the way
+    for (const line of await page.locator('[data-drawn]').all()) {
+      await expect(line).toHaveAttribute('aria-hidden', 'true');
+      await expect(line).toHaveCSS('pointer-events', 'none');
+    }
+    // A phone shows fewer: no band behind the blocks
+    if (isMobile) await expect(page.locator('[data-drawn="band"]').first()).toBeHidden();
+  });
+
+  test('a heading line draws in once as it comes, and never sits over the heading', async ({
+    page,
+  }) => {
+    await page.goto('/', { waitUntil: 'networkidle' });
+    await page.mouse.move(5, 5);
+    await expect(page.locator('html')).toHaveAttribute('data-lines', 'live');
+    const line = page.locator('#faq [data-drawn="underline"]');
+    const heading = page.locator('#faq-title');
+    // Not yet: wiped out of sight
+    await expect(line).not.toHaveAttribute('data-in');
+    await heading.scrollIntoViewIfNeeded();
+    await expect(line).toHaveAttribute('data-in', '');
+    await expect(line).toHaveCSS('clip-path', /inset\(-50% -2%/);
+    const [h, l] = await Promise.all([heading.boundingBox(), line.boundingBox()]);
+    expect(l!.y).toBeGreaterThanOrEqual(h!.y + h!.height - 1);
+  });
+
+  test('reduced motion: every line is simply there, drawn and still', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/', { waitUntil: 'networkidle' });
+    await expect(page.locator('html')).not.toHaveAttribute('data-lines');
+    for (const line of await page.locator('[data-drawn="underline"]').all()) {
+      await expect(line).toHaveCSS('clip-path', /inset\(-50% -2%/);
+    }
+  });
+
+  test('Arabic: the lines run the other way', async ({ page }) => {
+    test.skip(!ARABIC_ENABLED, 'Arabic is off');
+    await page.goto('/ar', { waitUntil: 'networkidle' });
+    await expect(page.locator('[data-drawn="underline"]').first()).toHaveCSS('scale', '-1 1');
+  });
+});
+
+test.describe('the footer (WEBSITE 31)', () => {
+  for (const path of ARABIC_ENABLED ? ['/', '/ar'] : ['/']) {
+    test(`${path}: logo, line, three columns of links, language; no placeholder`, async ({
+      page,
+    }) => {
+      await page.goto(path);
+      const footer = page.locator('footer');
+      await expect(footer.locator('[data-drawn="rule"]')).toBeAttached();
+      await expect(footer.locator('nav h2')).toHaveCount(3);
+      expect(await footer.locator('nav a, nav button').count()).toBeGreaterThanOrEqual(8);
+      expect(await footer.innerText()).not.toMatch(/TODO/);
+      // Cream on a dark base
+      const colours = await footer.evaluate((el) => ({
+        ground: getComputedStyle(el).backgroundColor,
+        text: getComputedStyle(el.querySelector('nav a')!).color,
+      }));
+      expect(colours.ground).toBe('rgb(13, 12, 11)');
+      expect(colours.text).toBe('rgb(246, 241, 232)');
+      // Keyboard focus is visible on its links
+      const link = footer.locator('nav a').first();
+      await link.focus();
+      await expect(link).toHaveCSS('outline-style', 'solid');
+    });
+  }
 });

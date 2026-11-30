@@ -17,6 +17,7 @@ import { PanelLines } from './pitch-lines';
 import { PreRegisterForm } from './pre-register-form';
 import { RunningLine } from './running-line';
 import { spotlightStops } from './react-bits/spotlight-card';
+import { DrawnLine } from './drawn-line';
 import { WalkCanvas, WalkDim, WalkGap, WalkGroup } from './journey-walk';
 import { WhyCards } from './why-cards';
 import { Showcase } from './showcase';
@@ -75,7 +76,8 @@ export function HomePage({ locale }: { locale: Locale }) {
         <WalkGroup scene="locker">
           <section className="walk-hero">
             <div className="wrap">
-              <div className="panel grid items-center gap-x-12 gap-y-14 lg:grid-cols-[1.5fr_1fr]">
+              <div className="panel drawn-block grid items-center gap-x-12 gap-y-14 lg:grid-cols-[1.5fr_1fr]">
+                <DrawnLine variant="band" />
                 <PanelLines />
                 <div>
                   <h1 className="display h1">
@@ -108,6 +110,7 @@ export function HomePage({ locale }: { locale: Locale }) {
                   <div className="mt-9 flex flex-wrap gap-3">
                     <a className="btn btn-primary" href="#pre-register">
                       {t.nav.preRegister}
+                      <DrawnLine variant="button" />
                     </a>
                     {site.communityUrl && (
                       <a
@@ -118,6 +121,7 @@ export function HomePage({ locale }: { locale: Locale }) {
                       >
                         {t.hero.join}
                         <span className="sr-only"> {t.a11y.newTab}</span>
+                        <DrawnLine variant="button" />
                       </a>
                     )}
                   </div>
@@ -141,6 +145,7 @@ export function HomePage({ locale }: { locale: Locale }) {
                 <h2 data-reveal id="why-title" className="display h2">
                   {t.why.title}
                 </h2>
+                <DrawnLine variant="underline" />
                 <ul className="mt-14 grid items-start gap-5 md:grid-cols-3" style={spotlightStops}>
                   <WhyCards t={t.why} />
                 </ul>
@@ -163,6 +168,7 @@ export function HomePage({ locale }: { locale: Locale }) {
                     <h2 data-reveal id="features-title" className="display h2">
                       {t.features.title}
                     </h2>
+                    <DrawnLine variant="underline" />
                   </div>
                   <p data-reveal className="max-w-lg text-muted lg:justify-self-end">
                     {t.features.note}
@@ -197,7 +203,8 @@ export function HomePage({ locale }: { locale: Locale }) {
         <WalkGroup scene="pitch">
           <section id="community" className="section" aria-labelledby="community-title">
             <div className="wrap">
-              <div className="panel relative grid gap-16 overflow-clip lg:grid-cols-2">
+              <div className="panel drawn-block grid gap-16 overflow-clip lg:grid-cols-2">
+                <DrawnLine variant="band" />
                 <PanelLines />
 
                 <div>
@@ -207,6 +214,7 @@ export function HomePage({ locale }: { locale: Locale }) {
                   <h2 data-reveal id="community-title" className="display h2">
                     {t.community.title}
                   </h2>
+                  <DrawnLine variant="underline" />
                   <p data-reveal className="mt-7 max-w-xl text-lg text-muted">
                     {t.community.text}
                   </p>
@@ -272,6 +280,7 @@ export function HomePage({ locale }: { locale: Locale }) {
                   <h2 data-reveal id="faq-title" className="display h2">
                     {t.faq.title}
                   </h2>
+                  <DrawnLine variant="underline" />
                   <FaqPlay />
                 </div>
                 <FaqAccordion items={t.faq.items} privacyHref={localePath(locale, '/privacy')} />
@@ -291,6 +300,7 @@ export function HomePage({ locale }: { locale: Locale }) {
                   <h2 data-reveal id="form-title" className="display h2">
                     {t.form.title}
                   </h2>
+                  <DrawnLine variant="underline" />
                 </div>
                 <PreRegisterForm
                   t={t.form}

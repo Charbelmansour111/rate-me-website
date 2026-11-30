@@ -5,6 +5,7 @@
 @import './journey.css';
 @import './pitch.css';
 @import './chrome.css';
+@import './drawn.css';
 
 @theme inline {
   --color-page: var(--page);

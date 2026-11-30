@@ -16,6 +16,7 @@ import type { Dictionary } from '@/i18n';
 import { trapTab } from '@/lib/dialog';
 
 import { PhoneFrame } from './phone-frame';
+import { DrawnLine } from './drawn-line';
 
 export type FeatureCard = {
   id: string;
@@ -227,6 +228,7 @@ export function FeatureCarousel({
             {/* The card is a picture with words; a button over all of it opens it. Over it, not
                 round it: its name is the title, its description the line under it. */}
             <div className="feature-card look-paper">
+              <DrawnLine variant="corner" />
               {faces[i]}
               <button
                 ref={(el) => {

@@ -1,5 +1,6 @@
 import { startHero } from './hero';
 import { startTactics } from './tactics';
+import { startDrawnLines } from './lines';
 
 /** What says someone is using the page: until then nothing needs GSAP or smooth scrolling. */
 const FIRST_USE = ['scroll', 'wheel', 'pointermove', 'pointerdown', 'touchstart', 'keydown'];
@@ -41,6 +42,7 @@ export function startMotion(signal: AbortSignal) {
     );
   }
   forgetFrames();
+  startDrawnLines(signal);
   const hero = document.querySelector<HTMLElement>('[data-hero-drill]');
   if (hero) startHero(hero, signal);
   const tactics = document.querySelector<HTMLElement>('[data-tactics]');

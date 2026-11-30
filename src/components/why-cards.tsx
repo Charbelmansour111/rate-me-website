@@ -5,6 +5,7 @@ import { useState } from 'react';
 import type { Dictionary } from '@/i18n';
 
 import { BoxCorner } from './pitch-lines';
+import { DrawnLine } from './drawn-line';
 import { SpotlightCard } from './react-bits/spotlight-card';
 
 type Why = Dictionary['why'];
@@ -61,6 +62,7 @@ export function WhyCards({ t }: { t: Why }) {
     return (
       <SpotlightCard key={item.title} as="li" className="why-card look-ink p-7">
         <BoxCorner className="why-corner" />
+        <DrawnLine variant="corner" />
         <div data-open={expanded} className="why-item">
           <span aria-hidden="true" className="display block text-2xl text-accent-text tabular-nums">
             {String(i + 1).padStart(2, '0')}
