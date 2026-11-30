@@ -56,10 +56,21 @@ describe('signup schema', () => {
     [{ city: ' ' }, { city: 'cityRequired' }],
     [{ city: '<script>' }, { city: 'textInvalid' }],
     [{ club: 'c'.repeat(81) }, { club: 'textInvalid' }],
+    // A spreadsheet runs these as formulas when the list is exported
+    [{ name: '=HYPERLINK("x","Rami")' }, { name: 'nameInvalid' }],
+    [{ city: '+cmd|calc' }, { city: 'textInvalid' }],
+    [{ club: '@SUM(A1)' }, { club: 'textInvalid' }],
+    [{ club: '-2+3' }, { club: 'textInvalid' }],
+    // Invisible direction overrides that make text read other than it is
+    [{ name: 'Rami ‮add' }, { name: 'nameInvalid' }],
     [{ consent: false }, { consent: 'consentRequired' }],
     [{ consent: 'true' }, { consent: 'consentRequired' }],
   ])('rejects %j', (change, expected) => {
     expect(errorsOf(change)).toEqual(expected);
+  });
+
+  it('keeps Arabic as typed, with its direction marks, and a dash inside a name', () => {
+    expect(errorsOf({ name: '‏رامي حداد', city: 'بيروت', club: 'Al-Ahed FC' })).toEqual({});
   });
 
   it('falls back to English for an unknown locale', () => {

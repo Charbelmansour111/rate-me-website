@@ -9,8 +9,13 @@ export const LIMITS = { name: 80, email: 254, phone: 24, city: 60, club: 80 } as
 
 const EMAIL =
   /^[a-z0-9!#$%&'*+/=?^_`{|}~-]+(\.[a-z0-9!#$%&'*+/=?^_`{|}~-]+)*@([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
-/** Control characters, angle brackets and links have no place in a name, city or club. */
-const UNSAFE_TEXT = /[\u0000-\u001f\u007f<>]|https?:|www\./i;
+/**
+ * Control characters, angle brackets and links have no place in a name, city or club. Nor does a
+ * leading = + - @, which a spreadsheet runs as a formula when the list is exported, nor the
+ * invisible direction overrides that make text read other than it is (the marks an Arabic keyboard
+ * types, U+200E and U+200F, stay allowed).
+ */
+const UNSAFE_TEXT = /[\u0000-\u001f\u007f<>‪-‮⁦-⁩]|^[=+\-@]|https?:|www\./i;
 
 export const normalizeEmail = (value: string) => value.trim().toLowerCase();
 export const normalizeText = (value: string) => value.normalize('NFC').trim().replace(/ +/g, ' ');
