@@ -38,7 +38,7 @@ export const legalEn: LegalTexts = {
         title: 'Website: where it is stored',
         text: [
           'Sign-ups are stored by our email-list provider (Brevo or MailerLite), which also sends our emails. This website has no database of its own. It is hosted by Vercel, which processes technical data such as IP addresses to deliver and protect the site. These companies may process data outside your country.',
-          'To stop abuse of the form we keep a scrambled (hashed) form of your IP address in memory for a short time. The raw address is not stored by us. If the Cloudflare Turnstile check is turned on, Cloudflare processes technical data to tell people from bots.',
+          'To stop abuse of the form we keep a scrambled (hashed) form of your IP address and of the email you entered in memory for up to an hour. Neither can be turned back into the original, and the raw values are not stored by us. If the Cloudflare Turnstile check is turned on, Cloudflare processes technical data to tell people from bots.',
         ],
       },
       {

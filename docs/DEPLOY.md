@@ -126,8 +126,11 @@ If the form says it could not save, open **Vercel > Logs** and look for `[pre-re
 
 ## Optional: Turnstile
 
-Create a widget in Cloudflare for `getrateme.space`, set `TURNSTILE_ENABLED=true` and both keys, then
-redeploy. The content security policy opens for Cloudflare on its own.
+Create a widget in Cloudflare for `getrateme.space` (and `rate-me-website.vercel.app` if that address
+stays in use), set `TURNSTILE_ENABLED=true` and both keys, then redeploy. The content security policy
+opens for Cloudflare on its own. The server checks that each token was solved on the host it is posted
+to and sends Cloudflare the visitor's address with it. Recommended before any promotion of the link:
+without it, the limits below are the only brake on a script that rotates addresses.
 
 ## Optional: analytics
 
@@ -138,10 +141,18 @@ both a consent banner and new privacy text.
 
 ## Protection in place
 
-- Honeypot, same-origin check, 8 KB limit, validation, disposable-email list.
-- 10 tries per IP per 10 minutes. IPs are hashed with a random key and live in memory only. Each
-  server instance counts separately; for heavy abuse turn on Turnstile or a Vercel Firewall rule.
+- Honeypot; same-origin check (Origin and `Sec-Fetch-Site`, so another site's page cannot post);
+  8 KB limit, enforced while the body is read; validation; disposable-email list.
+- Names, cities and clubs refuse what a spreadsheet would run as a formula (a leading `= + - @`),
+  links, angle brackets, control characters and invisible direction overrides.
+- 30 tries per IP per 10 minutes: room for a whole team on one mobile network (carriers share
+  addresses). 5 tries per email per hour, from any address. Both hashed with a random key, in memory
+  only. Each server instance counts separately; for heavy abuse turn on Turnstile or a Vercel
+  Firewall rule.
+- Two signups for one email at the same moment (a double tap, two devices) are sent to the provider
+  once; both get the same answer.
 - New and known emails get the same answer, and a repeat signup cannot change saved details.
+- Headers: content security policy, no framing, `nosniff`, HSTS, `Cross-Origin-Opener-Policy`.
 
 ## Later: another provider such as Supabase
 

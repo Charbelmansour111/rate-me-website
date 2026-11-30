@@ -24,8 +24,9 @@ reviewed.
 ## What the site itself keeps
 
 - No database. The form sends a sign-up straight to the provider.
-- A hashed IP address, in memory, for a short time, to limit abuse of the form (rate limit). It is
-  gone when the server restarts.
+- A hashed IP address and a hashed email address, in memory, for at most an hour, to limit abuse of
+  the form (rate limits). They cannot be turned back into the address and are gone when the server
+  restarts.
 - In the visitor's browser: the theme they chose, and, if statistics are switched on, their cookie
   choice (`analytics-consent`). Both stay on their device.
 
