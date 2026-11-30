@@ -19,6 +19,14 @@ export const STYLE = {
   accent: 2,
   /** A light (strips, lamps, the tunnel's mouth): cream, glowing. */
   light: 3,
+  /** Walnut (WEBSITE 34): the locker room's benches and alcove frames. */
+  wood: 4,
+  /** A light strip: a warm cream-white core in an orange glow. */
+  lamp: 5,
+  /** A light's reflection in the floor: the same warm tone, faint. */
+  glint: 6,
+  /** Cream: a number on an orange shirt. */
+  cream: 7,
 } as const;
 export type Style = (typeof STYLE)[keyof typeof STYLE];
 /** How a shape is filled. */
@@ -27,20 +35,28 @@ export const FILL = {
   light: 0,
   /** The pitch's mowing bands, a floodlight's beam: a breath of colour. */
   wash: 1,
-  /** A dark recess (the locker room's alcoves). */
+  /** A dark recess (the locker room's alcoves): a darker walnut. */
   shade: 2,
+  /** A shirt: solid orange, or cream. */
+  kitOrange: 3,
+  kitCream: 4,
 } as const;
 export type Fill = (typeof FILL)[keyof typeof FILL];
 
-/** Colours, as [r, g, b, a], on a paper ground and on a night one; mixed by how dark the ground is. */
+/**
+ * Colours, as [r, g, b, a], on a paper ground and on a night one; mixed by how dark the ground is.
+ * The background is dimmed in its palette (WEBSITE 34): the neutral line work and fills are quiet,
+ * so the panels stand out from it; the accents (orange, the lights, the shirts, the players, the
+ * crowd) are not dimmed.
+ */
 export const INK = {
   line: [
-    [11, 11, 12, 0.5],
-    [245, 236, 217, 0.62],
+    [44, 30, 20, 0.36],
+    [245, 236, 217, 0.4],
   ],
   faint: [
-    [11, 11, 12, 0.2],
-    [245, 236, 217, 0.22],
+    [44, 30, 20, 0.15],
+    [245, 236, 217, 0.14],
   ],
   accent: [
     [255, 90, 0, 0.92],
@@ -50,27 +66,67 @@ export const INK = {
     [255, 120, 40, 0.8],
     [255, 244, 222, 0.92],
   ],
+  wood: [
+    [104, 68, 42, 0.85],
+    [136, 94, 62, 0.7],
+  ],
+  lamp: [
+    [255, 247, 230, 1],
+    [255, 240, 214, 0.55],
+  ],
+  glint: [
+    [255, 240, 214, 0.55],
+    [255, 214, 170, 0.22],
+  ],
+  cream: [
+    [246, 238, 222, 1],
+    [246, 238, 222, 1],
+  ],
   fillLight: [
     [255, 138, 61, 0.1],
     [255, 241, 214, 0.32],
   ],
   wash: [
-    [11, 11, 12, 0.035],
-    [245, 236, 217, 0.035],
+    [44, 30, 20, 0.03],
+    [245, 236, 217, 0.025],
   ],
   shade: [
-    [11, 11, 12, 0.24],
-    [0, 0, 0, 0.6],
+    [74, 46, 28, 0.42],
+    [0, 0, 0, 0.55],
+  ],
+  kitOrange: [
+    [255, 90, 0, 1],
+    [214, 74, 0, 0.6],
+  ],
+  kitCream: [
+    [244, 234, 216, 1],
+    [200, 190, 172, 0.5],
   ],
 } as const;
 export type Ink = keyof typeof INK;
-/** The ground: paper or night, the locker room warmer, the pitch a touch green. */
+/** Each style's ink, by its index in STYLE. */
+export const STYLE_INK: Ink[] = [
+  'line',
+  'faint',
+  'accent',
+  'light',
+  'wood',
+  'lamp',
+  'glint',
+  'cream',
+];
+/** Each fill's ink, by its index in FILL. */
+export const FILL_INK: Ink[] = ['fillLight', 'wash', 'shade', 'kitOrange', 'kitCream'];
+/**
+ * The ground (WEBSITE 34): deeper and calmer than the panels in front of it. The locker room warm
+ * clay by day and a deep charcoal-brown by night; the pitch a muted grass; the tunnel near-black.
+ */
 export const GROUND = {
-  paper: { room: [246, 240, 230], pitch: [238, 241, 230] },
-  night: { room: [20, 18, 16], pitch: [11, 17, 13] },
+  paper: { room: [205, 184, 156], pitch: [176, 188, 158] },
+  night: { room: [16, 12, 9], pitch: [8, 14, 9] },
 } as const;
-/** Each style's width (CSS px): line, faint, accent, light. */
-export const WIDTHS = [2.2, 1.3, 3.4, 2.6];
+/** Each style's width (CSS px): line, faint, accent, light, wood, lamp, glint, cream. */
+export const WIDTHS = [2.2, 1.3, 3.4, 2.6, 2.8, 3.4, 2, 2.4];
 /** How strongly a line is drawn by how near it is (m): near, middle, far. */
 export const DEPTHS = [1, 0.72, 0.42];
 export const depthOf = (z: number) => (z < 14 ? 0 : z < 40 ? 1 : 2);
@@ -328,22 +384,22 @@ export function buildWorld(): World {
     [dw, dh, door],
     [dw, 0, door],
   ]);
-  // The ceiling's light: an orange strip round its edge and across it every few metres, so it
-  // reads as frames receding down the room
+  // The ceiling's light: a strip round its edge and across it every few metres, a warm
+  // cream-white core in an orange glow, so it reads as frames receding down the room
   const inset = 0.45;
   for (const s of [-1, 1]) {
-    b.line(STYLE.accent, [
+    b.line(STYLE.lamp, [
       [s * (W - inset), H - 0.02, far],
       [s * (W - inset), H - 0.02, door - 0.2],
     ]);
   }
   for (let z = far + 1.2; z < door - 1.2; z += 1.6) {
-    b.line(STYLE.accent, [
+    b.line(STYLE.lamp, [
       [-(W - inset), H - 0.02, z],
       [W - inset, H - 0.02, z],
     ]);
   }
-  b.line(STYLE.accent, [
+  b.line(STYLE.lamp, [
     [-(W - inset), H - 0.02, door - 0.2],
     [W - inset, H - 0.02, door - 0.2],
   ]);
@@ -373,7 +429,7 @@ export function buildWorld(): World {
   b.line(STYLE.faint, groundArc(0, 1, 0.12, 0, Math.PI * 2, 10));
   for (const s of [-1, 1]) {
     b.line(
-      STYLE.faint,
+      STYLE.glint,
       [
         [s * (W - inset), 0, far],
         [s * (W - inset), 0, door - 0.2],
@@ -404,7 +460,7 @@ export function buildWorld(): World {
         [back, high, z0],
       ]);
       b.line(
-        STYLE.line,
+        STYLE.wood,
         [
           [x, low, z0],
           [x, low, z1],
@@ -428,13 +484,14 @@ export function buildWorld(): World {
           { detail: true },
         );
       }
-      // The shirt on its hanger, and its number in orange
+      // The shirt on its hanger: solid orange with a cream number, every fourth cream with an
+      // orange one (never the wall's or the wood's colour)
       const hang = s * (W + deep - 0.06);
       const top = 2.42;
-      b.line(
-        STYLE.line,
-        placed(SHIRT, (u, v) => [hang, top - v * 0.95, mid - s * u * 0.85]),
-      );
+      const cream = n % 4 === 3;
+      const shirt = placed(SHIRT, (u, v) => [hang, top - v * 0.95, mid - s * u * 0.85]);
+      b.fill(cream ? FILL.kitCream : FILL.kitOrange, shirt);
+      b.line(STYLE.line, shirt);
       b.line(
         STYLE.faint,
         [
@@ -448,7 +505,7 @@ export function buildWorld(): World {
         const at = (k - (number.length - 1) / 2) * 0.17;
         for (const stroke of DIGITS[Number(digit)]) {
           b.line(
-            STYLE.accent,
+            cream ? STYLE.accent : STYLE.cream,
             stroke.map(([u, v]) => [
               hang,
               top - 0.44 - (v - 0.5) * 0.3,
@@ -462,7 +519,7 @@ export function buildWorld(): World {
     // The low bench along the wall's foot: its seat and front, its legs
     const seatX = s * (W - 0.5);
     const seat = 0.44;
-    b.line(STYLE.line, [
+    b.line(STYLE.wood, [
       [seatX, seat, far],
       [seatX, seat, door - 0.3],
       [x, seat, door - 0.3],
@@ -476,7 +533,7 @@ export function buildWorld(): World {
       { detail: true },
     );
     for (let z = far + 0.8; z < door - 0.3; z += 2.1) {
-      b.line(STYLE.line, [
+      b.line(STYLE.wood, [
         [seatX + s * 0.06, seat - 0.08, z],
         [seatX + s * 0.06, 0, z],
       ]);

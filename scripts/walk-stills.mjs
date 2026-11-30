@@ -10,6 +10,9 @@ import {
   buildWorld,
   cameraAt,
   DEPTHS,
+  FILL,
+  FILL_INK,
+  STYLE_INK,
   depthOf,
   groundAt,
   GROUND,
@@ -49,7 +52,6 @@ function pen() {
 const rgba = ([r, g, b, a]) =>
   a === undefined ? `rgb(${r},${g},${b})` : `rgba(${r},${g},${b},${a})`;
 const mix = (a, b, k) => a.map((v, i) => Math.round((v + (b[i] - v) * k) * 1000) / 1000);
-const STYLE_INK = ['line', 'faint', 'accent', 'light'];
 
 /** One still: the walk at `progress`, `width` x `height`, light or dark. */
 function still(progress, width, height, dark) {
@@ -90,18 +92,20 @@ function still(progress, width, height, dark) {
     const weight = weights[scene];
     if (weight < 0.01) continue;
     const body = [];
-    for (let kind = 0; kind < 3; kind++) {
+    for (let kind = 0; kind < FILL_INK.length; kind++) {
       const p = pen();
       for (let i = 0; i < fills.length / SHAPE; i++) {
         const o = i * SHAPE;
         if (fills[o + 2] !== scene || fills[o + 3] !== kind || fills[o + 4] & 2) continue;
+        // A shirt down the room (as its outline, above) is a few pixels in a still: left out
+        if (kind >= FILL.kitOrange && depthOf(nearest(cam, fills[o], fills[o + 1])) >= 1) continue;
         if (traceFill(cam, camera, fills[o], fills[o + 1], p, scratch)) p.close();
       }
       if (!p.d) continue;
-      const [paper, night] = INK[kind === 0 ? 'fillLight' : kind === 1 ? 'wash' : 'shade'];
+      const [paper, night] = INK[FILL_INK[kind]];
       body.push(`<path d='${p.d}' fill='${rgba(mix(paper, night, shade))}'/>`);
     }
-    for (let style = 0; style < 4; style++) {
+    for (let style = 0; style < STYLE_INK.length; style++) {
       const [paper, night] = INK[STYLE_INK[style]];
       const colour = rgba(mix(paper, night, shade));
       for (let d = 0; d < 3; d++) {
@@ -138,7 +142,7 @@ function still(progress, width, height, dark) {
         : [camera.cx + (camera.f * c[0]) / c[2], camera.cy - (camera.f * c[1]) / c[2], c[2]];
     };
     // The crowd, arms up and still: the side stands' rows and the stand behind the far goal
-    const ink = dark ? 'rgb(239,230,214)' : 'rgb(11,11,12)';
+    const ink = dark ? 'rgb(111,102,86)' : 'rgb(11,11,12)';
     const marks = [];
     const figure = (x, y, z) => {
       const p = at(x, y, z);
@@ -155,10 +159,10 @@ function still(progress, width, height, dark) {
     for (let r = 0; r < SIDE_ROWS.length; r += 3) {
       const [out, y] = SIDE_ROWS[r];
       for (const side of [-1, 1])
-        for (let z = SIDE_FROM; z < SIDE_TO; z += 4.4) figure(side * out, y, z);
+        for (let z = SIDE_FROM; z < SIDE_TO; z += 5.6) figure(side * out, y, z);
     }
     for (const [y, z] of STAND.tiers) {
-      for (let x = -STAND.width; x < STAND.width; x += 3.2) figure(x, y, z);
+      for (let x = -STAND.width; x < STAND.width; x += 4) figure(x, y, z);
     }
     out.push(`<path d='${marks.join('')}' stroke='${ink}' stroke-width='3'/>`);
     const fills = ['rgb(255,90,0)', dark ? 'rgb(246,241,232)' : 'rgb(255,252,247)'];

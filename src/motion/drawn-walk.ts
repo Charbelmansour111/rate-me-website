@@ -13,6 +13,8 @@ import {
 import {
   buildWorld,
   DEPTHS,
+  FILL_INK,
+  STYLE_INK,
   depthOf,
   FLOODS,
   GROUND,
@@ -175,7 +177,8 @@ export function startDrawnWalk(canvas: HTMLCanvasElement, signal: AbortSignal): 
       s.stroke();
     });
     // Solid silhouettes: ink on the light ground, cream on the dark; a scarf now and then, a flag
-    const figure = dark ? '#efe6d6' : '#0b0b0c';
+    // By night a warm mid tone: bold against the dark, quieter behind the panels (WEBSITE 34)
+    const figure = dark ? '#6f6656' : '#0b0b0c';
     const flags = ['#ff5a00', dark ? '#f6f1e8' : '#ff8a3d'];
     crowd.forEach((row, phase) => {
       row.width = CROWD_W;
@@ -288,7 +291,8 @@ export function startDrawnWalk(canvas: HTMLCanvasElement, signal: AbortSignal): 
       const across = (camera.f * wide) / point[2];
       ctx.setTransform(scale, 0, 0, scale, scale * head[0], scale * head[1]);
       ctx.rotate(Math.atan2(dy, dx) - Math.PI / 2);
-      ctx.globalAlpha = weight * (dark ? 0.55 : 0.4);
+      // Soft light, not an accent: the panels in front stay brighter than it (WEBSITE 34)
+      ctx.globalAlpha = weight * (dark ? 0.22 : 0.3);
       ctx.drawImage(beam, -across / 2, 0, across, length * 1.15);
     }
     ctx.setTransform(scale, 0, 0, scale, 0, 0);
@@ -334,7 +338,6 @@ export function startDrawnWalk(canvas: HTMLCanvasElement, signal: AbortSignal): 
     return true;
   }
 
-  const styleInk: Ink[] = ['line', 'faint', 'accent', 'light'];
   /** How wide a glow is, times its line: narrower on a phone, where a halo crowds the shapes. */
   const glowWidth = phone ? 2.8 : 4.5;
 
@@ -344,21 +347,29 @@ export function startDrawnWalk(canvas: HTMLCanvasElement, signal: AbortSignal): 
    * of its whole extent, every frame: 30 fps at 5 megapixels where one path a line holds 60.
    */
   function strokeScene(scene: number, weight: number, dark: number, flicker: number) {
-    for (let style = 0; style < 4; style++) {
-      if (style === STYLE.faint && level >= 2) continue;
-      ctx.strokeStyle = TABLE[styleInk[style]][dark];
-      const glows = level === 0 && (style === STYLE.accent || style === STYLE.light);
+    for (let style = 0; style < STYLE_INK.length; style++) {
+      if ((style === STYLE.faint || style === STYLE.glint) && level >= 2) continue;
+      const colour = TABLE[STYLE_INK[style]][dark];
+      ctx.strokeStyle = colour;
+      const glows =
+        level === 0 && (style === STYLE.accent || style === STYLE.light || style === STYLE.lamp);
+      // A light strip glows orange round its cream-white core (WEBSITE 34)
+      const halo = style === STYLE.lamp ? TABLE.accent[dark] : colour;
       const lit = scene === SCENE.tunnel && style === STYLE.accent ? flicker : 1;
-      const glow = 0.1 + 0.12 * (dark / STEPS);
+      // In the dark, a light strip's halo stays low: the room behind the hero stays darker than it
+      const glow =
+        style === STYLE.lamp ? 0.11 + 0.04 * (dark / STEPS) : 0.1 + 0.12 * (dark / STEPS);
       // An object's lines (a locker door's vents, handle and plate) go in one small path
       let open = -1;
       let alpha = 0;
       const finish = () => {
         if (open < 0) return;
         if (glows) {
+          ctx.strokeStyle = halo;
           ctx.globalAlpha = alpha * glow;
           ctx.lineWidth = WIDTHS[style] * glowWidth;
           ctx.stroke();
+          ctx.strokeStyle = colour;
         }
         ctx.globalAlpha = alpha;
         ctx.lineWidth = WIDTHS[style];
@@ -396,7 +407,7 @@ export function startDrawnWalk(canvas: HTMLCanvasElement, signal: AbortSignal): 
       ctx.beginPath();
       if (!traceFill(cam, camera, fills[o], fills[o + 1], ctx, scratch)) continue;
       ctx.closePath();
-      ctx.fillStyle = TABLE[kind === 0 ? 'fillLight' : kind === 1 ? 'wash' : 'shade'][dark];
+      ctx.fillStyle = TABLE[FILL_INK[kind]][dark];
       ctx.fill();
     }
     ctx.globalAlpha = 1;
@@ -676,8 +687,11 @@ export function startDrawnWalk(canvas: HTMLCanvasElement, signal: AbortSignal): 
             n++;
           }
           if (n) {
-            const size = (right - left) * 3.2;
-            ctx.globalAlpha = weights[SCENE.tunnel] * (0.5 + 0.5 * (shade / STEPS));
+            // Smaller and softer (WEBSITE 34): the panels in front stay brighter than it. It fades
+            // as the mouth outgrows the screen, or its middle would haze the whole of it
+            const size = (right - left) * 1.8;
+            const fit = Math.max(0, 1 - (right - left) / width);
+            ctx.globalAlpha = weights[SCENE.tunnel] * fit * (0.13 + 0.09 * (shade / STEPS));
             ctx.drawImage(bloom, x / n - size / 2, y / n - size / 2, size, size);
             ctx.globalAlpha = 1;
           }
@@ -692,12 +706,13 @@ export function startDrawnWalk(canvas: HTMLCanvasElement, signal: AbortSignal): 
       fillScene(SCENE.locker, weights[SCENE.locker], shade);
       strokeScene(SCENE.locker, weights[SCENE.locker], shade, 1);
     }
-    // Stepping out of the tunnel: the light of the pitch floods in, and fades
+    // Stepping out of the tunnel: the light of the pitch floods in, and fades. A hint only
+    // (WEBSITE 34): over the whole screen, more would lift the ground above the panels in front
     const out = (camera.z - (PLACE.mouth - 3)) / 7;
     if (level === 0 && out > 0 && out < 1) {
       const glow = Math.sin(out * Math.PI);
       const size = Math.max(width, height) * 1.6;
-      ctx.globalAlpha = glow * (0.3 + 0.15 * (shade / STEPS));
+      ctx.globalAlpha = glow * (0.08 + 0.04 * (shade / STEPS));
       ctx.drawImage(bloom, (width - size) / 2, height * 0.42 - size / 2, size, size);
       ctx.globalAlpha = 1;
     }
