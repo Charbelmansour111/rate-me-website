@@ -86,6 +86,26 @@ export function followStages(signal: AbortSignal, discreteNow: () => boolean = (
     span = (innerHeight * BLEND_SCREENS) / end;
     // The same step may now be other colours
     shownStep = Number.NaN;
+    prepare();
+  };
+  // Each blend's colours worked out ahead, while the page is idle (WEBSITE 35): pushing a mix's
+  // text to AA is a search, too slow for a frame on a slow phone
+  let preparing = 0;
+  const prepare = () => {
+    if (preparing) return;
+    const run = () => {
+      preparing = 0;
+      for (const edge of edges) {
+        for (let k = 0; k <= 32; k++) {
+          const { tokens } = stageOf(edge - span / 2 + (span * k) / 32, theme(), edges, span);
+          if (!cache.has(tokens)) cache.set(tokens, stageVars(tokens));
+        }
+      }
+    };
+    preparing =
+      'requestIdleCallback' in window
+        ? requestIdleCallback(run, { timeout: 3000 })
+        : Number(setTimeout(run, 500));
   };
   measure();
   const sized = new ResizeObserver(measure);
