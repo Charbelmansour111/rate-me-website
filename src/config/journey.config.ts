@@ -17,15 +17,17 @@ export const WALK_SCRIPT =
 /**
  * Where the panels change colour with the walk (0 to 1 of the walk): the locker room, the tunnel,
  * the field. The colours are in src/config/stages.ts. Between two stages the colours blend over
- * `blend` of the shorter stage, centred on the boundary.
+ * `stageBlend[stage]` of the walk, centred on the boundary where `stage` ends. The field starts
+ * where the drawing brightens out of the tunnel's mouth (0.50 to 0.545), and blends in that
+ * short, so a panel is never still charcoal over the light pitch (WEBSITE 34).
  */
 export type StageId = 'locker' | 'tunnel' | 'field';
 export const stageRanges: Record<StageId, { from: number; to: number }> = {
   locker: { from: 0, to: 0.22 },
-  tunnel: { from: 0.22, to: 0.59 },
-  field: { from: 0.59, to: 1 },
+  tunnel: { from: 0.22, to: 0.515 },
+  field: { from: 0.515, to: 1 },
 };
-export const stageBlend = 0.4;
+export const stageBlend: Partial<Record<StageId, number>> = { locker: 0.088, tunnel: 0.05 };
 
 /** Where each stage starts, in steps of a walk measured in `count` steps. */
 export const stageFrames = (count: number) =>

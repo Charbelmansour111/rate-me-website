@@ -55,19 +55,19 @@
  * tests/unit/stages.test.ts); src/motion/stages.ts blends them as the walk is scrubbed.
  */
 :root {
-  --st-surface: #0f0e0d;
-  --st-soft: #1a1815;
-  --st-softer: #23201c;
+  --st-surface: #46403a;
+  --st-soft: #4e4842;
+  --st-softer: #524c46;
   --st-text: #f6f1e8;
-  --st-muted: #bdb5a8;
-  --st-accent: #ff5a00;
-  --st-accent-text: #ff8a3d;
-  --st-line: #34302a;
-  --st-edge: #857d70;
-  --st-chalk: #3a362f;
+  --st-muted: #d6cdc0;
+  --st-accent: #ff7a33;
+  --st-accent-text: #ffb47a;
+  --st-line: #4f4943;
+  --st-edge: #b5ab9e;
+  --st-chalk: #56504a;
   --st-pitch-line: #ff5a00;
-  --st-panel-edge: #ff5a004d;
-  --st-glow: #ff5a0080;
+  --st-panel-edge: #f6f1e833;
+  --st-glow: #ff5a0059;
   --st-danger: #ffb4ab;
   --st-band: #f6f1e8;
 }
@@ -84,24 +84,24 @@
   --st-chalk: #c9b99f;
   --st-pitch-line: #0b0b0c;
   --st-panel-edge: #0b0b0c;
-  --st-glow: #ff5a0066;
+  --st-glow: #ff5a0000;
   --st-danger: #a3221b;
   --st-band: #ff8a3d;
 }
 [data-stage='tunnel'] {
-  --st-surface: #0f0e0d;
-  --st-soft: #1a1815;
-  --st-softer: #23201c;
+  --st-surface: #46403a;
+  --st-soft: #4e4842;
+  --st-softer: #524c46;
   --st-text: #f6f1e8;
-  --st-muted: #bdb5a8;
-  --st-accent: #ff5a00;
-  --st-accent-text: #ff8a3d;
-  --st-line: #34302a;
-  --st-edge: #857d70;
-  --st-chalk: #3a362f;
+  --st-muted: #d6cdc0;
+  --st-accent: #ff7a33;
+  --st-accent-text: #ffb47a;
+  --st-line: #4f4943;
+  --st-edge: #b5ab9e;
+  --st-chalk: #56504a;
   --st-pitch-line: #ff5a00;
-  --st-panel-edge: #ff5a004d;
-  --st-glow: #ff5a0080;
+  --st-panel-edge: #f6f1e833;
+  --st-glow: #ff5a0059;
   --st-danger: #ffb4ab;
   --st-band: #f6f1e8;
 }
@@ -118,75 +118,75 @@
   --st-chalk: #c9b99f;
   --st-pitch-line: #0b0b0c;
   --st-panel-edge: #0b0b0c;
-  --st-glow: #ff5a0066;
+  --st-glow: #ff5a0000;
   --st-danger: #a3221b;
   --st-band: #ff8a3d;
 }
 :root[data-theme='dark'] {
-  --st-surface: #0f0e0d;
-  --st-soft: #1a1815;
-  --st-softer: #23201c;
+  --st-surface: #46403a;
+  --st-soft: #4e4842;
+  --st-softer: #524c46;
   --st-text: #f6f1e8;
-  --st-muted: #bdb5a8;
-  --st-accent: #ff5a00;
-  --st-accent-text: #ff8a3d;
-  --st-line: #34302a;
-  --st-edge: #857d70;
-  --st-chalk: #3a362f;
+  --st-muted: #d6cdc0;
+  --st-accent: #ff7a33;
+  --st-accent-text: #ffb47a;
+  --st-line: #4f4943;
+  --st-edge: #b5ab9e;
+  --st-chalk: #56504a;
   --st-pitch-line: #ff5a00;
-  --st-panel-edge: #ff5a004d;
-  --st-glow: #ff5a0080;
+  --st-panel-edge: #f6f1e833;
+  --st-glow: #ff5a0059;
   --st-danger: #ffb4ab;
   --st-band: #f6f1e8;
 }
 :root[data-theme='dark'] [data-stage='locker'] {
-  --st-surface: #0f0e0d;
-  --st-soft: #1a1815;
-  --st-softer: #23201c;
+  --st-surface: #46403a;
+  --st-soft: #4e4842;
+  --st-softer: #524c46;
   --st-text: #f6f1e8;
-  --st-muted: #bdb5a8;
-  --st-accent: #ff5a00;
-  --st-accent-text: #ff8a3d;
-  --st-line: #34302a;
-  --st-edge: #857d70;
-  --st-chalk: #3a362f;
+  --st-muted: #d6cdc0;
+  --st-accent: #ff7a33;
+  --st-accent-text: #ffb47a;
+  --st-line: #4f4943;
+  --st-edge: #b5ab9e;
+  --st-chalk: #56504a;
   --st-pitch-line: #ff5a00;
-  --st-panel-edge: #ff5a004d;
-  --st-glow: #ff5a0080;
+  --st-panel-edge: #f6f1e833;
+  --st-glow: #ff5a0059;
   --st-danger: #ffb4ab;
   --st-band: #f6f1e8;
 }
 :root[data-theme='dark'] [data-stage='tunnel'] {
-  --st-surface: #0f0e0d;
-  --st-soft: #1a1815;
-  --st-softer: #23201c;
+  --st-surface: #46403a;
+  --st-soft: #4e4842;
+  --st-softer: #524c46;
   --st-text: #f6f1e8;
-  --st-muted: #bdb5a8;
-  --st-accent: #ff5a00;
-  --st-accent-text: #ff8a3d;
-  --st-line: #34302a;
-  --st-edge: #857d70;
-  --st-chalk: #3a362f;
+  --st-muted: #d6cdc0;
+  --st-accent: #ff7a33;
+  --st-accent-text: #ffb47a;
+  --st-line: #4f4943;
+  --st-edge: #b5ab9e;
+  --st-chalk: #56504a;
   --st-pitch-line: #ff5a00;
-  --st-panel-edge: #ff5a004d;
-  --st-glow: #ff5a0080;
+  --st-panel-edge: #f6f1e833;
+  --st-glow: #ff5a0059;
   --st-danger: #ffb4ab;
   --st-band: #f6f1e8;
 }
 :root[data-theme='dark'] [data-stage='field'] {
-  --st-surface: #0f0e0d;
-  --st-soft: #1a1815;
-  --st-softer: #23201c;
+  --st-surface: #46403a;
+  --st-soft: #4e4842;
+  --st-softer: #524c46;
   --st-text: #f6f1e8;
-  --st-muted: #bdb5a8;
-  --st-accent: #ff5a00;
-  --st-accent-text: #ff8a3d;
-  --st-line: #34302a;
-  --st-edge: #857d70;
-  --st-chalk: #3a362f;
+  --st-muted: #d6cdc0;
+  --st-accent: #ff7a33;
+  --st-accent-text: #ffb47a;
+  --st-line: #4f4943;
+  --st-edge: #b5ab9e;
+  --st-chalk: #56504a;
   --st-pitch-line: #ff5a00;
-  --st-panel-edge: #ff5a004d;
-  --st-glow: #ff5a0080;
+  --st-panel-edge: #f6f1e833;
+  --st-glow: #ff5a0059;
   --st-danger: #ffb4ab;
   --st-band: #f6f1e8;
 }
@@ -209,6 +209,9 @@
   --panel-edge: var(--st-panel-edge); /* the thin line round a panel */
   --band-cream: var(--st-band); /* a band's second colour (src/app/drawn.css) */
   color: var(--text);
+  /* A dark panel lifts off the dark scene with a soft orange edge glow (WEBSITE 34); the token is
+     clear on a cream one. Painted with the panel as it scrolls, never animated */
+  box-shadow: 0 0 36px -14px var(--st-glow);
 }
 
 /* The black footer. */

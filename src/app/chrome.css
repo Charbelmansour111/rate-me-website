@@ -40,7 +40,7 @@
   --accent-text: var(--st-accent-text);
 }
 .site-bar[data-home][data-top] {
-  --bar-fill: 0.62;
+  --bar-fill: 0.78;
 }
 .site-bar[data-home] .site-bar-inner {
   border-color: var(--st-panel-edge);

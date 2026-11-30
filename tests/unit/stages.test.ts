@@ -5,6 +5,7 @@ import { stageRanges, stageFrames } from '@/config/journey.config';
 import {
   barGround,
   blend,
+  STAGE_STEPS,
   STAGES,
   stageAt,
   stageCss,
@@ -17,14 +18,14 @@ import { contrast } from '@/lib/color';
 const css = readFileSync('src/app/palette.css', 'utf8');
 
 describe('stages follow the walk', () => {
-  it('locker room, tunnel, field at 0.22 and 0.59', () => {
+  it('locker room, tunnel, field at 0.22 and 0.515 (where the mouth brightens)', () => {
     expect(stageRanges.locker).toEqual({ from: 0, to: 0.22 });
-    expect(stageRanges.tunnel).toEqual({ from: 0.22, to: 0.59 });
-    expect(stageRanges.field).toEqual({ from: 0.59, to: 1 });
+    expect(stageRanges.tunnel).toEqual({ from: 0.22, to: 0.515 });
+    expect(stageRanges.field).toEqual({ from: 0.515, to: 1 });
   });
   it('the stage frames follow the frame count', () => {
-    expect(stageFrames(381)).toEqual({ locker: 0, tunnel: 84, field: 224 });
-    expect(stageFrames(191)).toEqual({ locker: 0, tunnel: 42, field: 112 });
+    expect(stageFrames(381)).toEqual({ locker: 0, tunnel: 84, field: 196 });
+    expect(stageFrames(191)).toEqual({ locker: 0, tunnel: 42, field: 98 });
   });
   it('the dark theme is near-black all the way; the light one cream, but dark in the tunnel (WEBSITE 33)', () => {
     const dark = stageAt(0, 'dark');
@@ -34,7 +35,7 @@ describe('stages follow the walk', () => {
     expect(light(0.4)).toBe(dark.surface);
     expect(light(0)).not.toBe(dark.surface);
     // Into and out of the tunnel the panels blend, never pop: in between, neither colour
-    for (const edge of [0.22, 0.59]) {
+    for (const edge of [0.22, 0.515]) {
       expect([light(0), dark.surface]).not.toContain(light(edge));
     }
   });
@@ -101,11 +102,11 @@ describe.each(THEMES)('every in-between mix stays AA: %s', (theme) => {
       expect(worstOn(s, s.accent), `${k}% accent`).toBeGreaterThanOrEqual(3);
     }
   });
-  it('along the whole walk, in 500 steps', () => {
-    for (let k = 0; k <= 500; k++) {
-      const s = stageAt(k / 500, theme);
+  it('along the whole walk, at every step the page shows (STAGE_STEPS)', () => {
+    for (let k = 0; k <= STAGE_STEPS; k++) {
+      const s = stageAt(k / STAGE_STEPS, theme);
       for (const fg of [s.text, s.muted, s.accentText]) {
-        expect(worstOn(s, fg), `${k / 500} ${fg}`).toBeGreaterThanOrEqual(4.5);
+        expect(worstOn(s, fg), `${k / STAGE_STEPS} ${fg}`).toBeGreaterThanOrEqual(4.5);
       }
     }
   });

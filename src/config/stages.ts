@@ -54,24 +54,26 @@ const UI_LIGHT: StageTokens = {
   chalk: '#c9b99f',
   pitchLine: '#0b0b0c',
   panelEdge: '#0b0b0c',
-  glow: '#ff5a0066',
+  glow: '#ff5a0000',
   danger: '#a3221b',
   band: '#ff8a3d',
 };
 const UI_DARK: StageTokens = {
-  surface: '#0f0e0d',
-  soft: '#1a1815',
-  softer: '#23201c',
+  // A step above the scene behind it (WEBSITE 34: 1.3:1 at least), never boxed in: a thin light
+  // edge and a soft orange glow
+  surface: '#46403a',
+  soft: '#4e4842',
+  softer: '#524c46',
   text: '#f6f1e8',
-  muted: '#bdb5a8',
-  accent: '#ff5a00',
-  accentText: '#ff8a3d',
-  line: '#34302a',
-  edge: '#857d70',
-  chalk: '#3a362f',
+  muted: '#d6cdc0',
+  accent: '#ff7a33',
+  accentText: '#ffb47a',
+  line: '#4f4943',
+  edge: '#b5ab9e',
+  chalk: '#56504a',
   pitchLine: '#ff5a00',
-  panelEdge: '#ff5a004d',
-  glow: '#ff5a0080',
+  panelEdge: '#f6f1e833',
+  glow: '#ff5a0059',
   danger: '#ffb4ab',
   band: '#f6f1e8',
 };
@@ -106,12 +108,10 @@ export function stageAt(p: number, theme: Theme = 'light'): StageTokens {
   for (let i = 0; i < STAGES.length - 1; i++) {
     const [a, b] = [STAGES[i], STAGES[i + 1]];
     const edge = stageRanges[a].to;
-    const span =
-      stageBlend *
-      Math.min(stageRanges[a].to - stageRanges[a].from, stageRanges[b].to - stageRanges[b].from);
+    const span = stageBlend[a] ?? 0;
     // One palette on both sides of the boundary: nothing to blend
     if (colours[a] === colours[b] || p < edge - span / 2) return colours[a];
-    if (p <= edge + span / 2) {
+    if (span > 0 && p <= edge + span / 2) {
       const x = (p - (edge - span / 2)) / span;
       return blend(colours[a], colours[b], x * x * (3 - 2 * x));
     }
@@ -135,10 +135,11 @@ export const stageVars = (tokens: StageTokens) =>
   Object.fromEntries(Object.entries(tokens).map(([k, v]) => [cssName(k), v]));
 
 /**
- * The header starts see-through over the locker room. Fully clear would put its text straight on
- * the photo; at this much of the surface its text passes AA over a black or a white pixel alike.
+ * The header starts see-through over the walk. Fully clear would put its text straight on
+ * the drawing; at this much of the surface (WEBSITE 34: more, with the lighter charcoal) its text
+ * passes AA over a black or a white pixel alike.
  */
-export const BAR_CLEAR = 0.62;
+export const BAR_CLEAR = 0.78;
 
 /**
  * The same colours as CSS, pasted into src/app/palette.css (the unit test checks they match).
