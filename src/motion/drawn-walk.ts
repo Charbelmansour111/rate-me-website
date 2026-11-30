@@ -98,6 +98,8 @@ const CROWD_H = 64;
 const FIGURE = 20;
 const FIGURE_M = 1.6;
 const FIGURE_H = 3.2;
+/** The crowd sprite's sizes (WEBSITE 35). */
+const MIPS = [2, 1, 0.5, 0.25];
 
 export type DrawnWalk = { quality(): number };
 
@@ -151,7 +153,9 @@ export function startDrawnWalk(canvas: HTMLCanvasElement, signal: AbortSignal): 
   // The match's sprites (WEBSITE 32): a player of each team, and the crowd's row of figures, still
   // and with arms up; made once a theme, drawn scaled
   const sprites = [document.createElement('canvas'), document.createElement('canvas')];
-  const crowd = [0, 1, 2].map(() => document.createElement('canvas'));
+  // Each phase at four sizes (2, 1, 1/2, 1/4), so a row is drawn from the size nearest its own:
+  // never enlarged, never shrunk past half (WEBSITE 35: crisp, not smeared)
+  const crowd = [0, 1, 2].map(() => MIPS.map(() => document.createElement('canvas')));
   let spriteTheme = '';
   let match: Match | undefined;
   const hardware = navigator.hardwareConcurrency || 4;
@@ -180,52 +184,55 @@ export function startDrawnWalk(canvas: HTMLCanvasElement, signal: AbortSignal): 
     // By night a warm mid tone: bold against the dark, quieter behind the panels (WEBSITE 34)
     const figure = dark ? '#6f6656' : '#0b0b0c';
     const flags = ['#ff5a00', dark ? '#f6f1e8' : '#ff8a3d'];
-    crowd.forEach((row, phase) => {
-      row.width = CROWD_W;
-      row.height = CROWD_H;
-      const c = row.getContext('2d')!;
-      c.clearRect(0, 0, CROWD_W, CROWD_H);
-      c.lineCap = 'round';
-      for (let i = 0; i * FIGURE < CROWD_W; i++) {
-        const x = i * FIGURE + FIGURE / 2;
-        const y = 26 + ((i * 7) % 4);
-        c.fillStyle = figure;
-        c.strokeStyle = figure;
-        // Head and shoulders
-        c.beginPath();
-        c.arc(x, y, 5.5, 0, Math.PI * 2);
-        c.fill();
-        c.beginPath();
-        c.ellipse(x, y + 22, 9, 15, 0, Math.PI, 0);
-        c.fill();
-        // Arms: down, half up, up
-        c.lineWidth = 3.2;
-        const reach = [0, 0.55, 1][phase];
-        if (reach) {
+    crowd.forEach((sizes, phase) =>
+      sizes.forEach((row, m) => {
+        const k = MIPS[m];
+        row.width = CROWD_W * k;
+        row.height = CROWD_H * k;
+        const c = row.getContext('2d')!;
+        c.setTransform(k, 0, 0, k, 0, 0);
+        c.lineCap = 'round';
+        for (let i = 0; i * FIGURE < CROWD_W; i++) {
+          const x = i * FIGURE + FIGURE / 2;
+          const y = 26 + ((i * 7) % 4);
+          c.fillStyle = figure;
+          c.strokeStyle = figure;
+          // Head and shoulders
           c.beginPath();
-          c.moveTo(x - 7, y + 11);
-          c.lineTo(x - 7 - 4 * (1 - reach), y + 11 - 20 * reach);
-          c.moveTo(x + 7, y + 11);
-          c.lineTo(x + 7 + 4 * (1 - reach), y + 11 - 20 * reach);
-          c.stroke();
-        }
-        // A scarf every fifth, a flag every ninth (held up with the wave)
-        if (i % 5 === 2) {
-          c.fillStyle = '#ff5a00';
-          c.fillRect(x - 7, y + 6, 14, 4);
-        }
-        if (i % 9 === 4) {
-          const top = y - 4 - 14 * reach;
-          c.lineWidth = 2;
+          c.arc(x, y, 5.5, 0, Math.PI * 2);
+          c.fill();
           c.beginPath();
-          c.moveTo(x + 8, y + 18);
-          c.lineTo(x + 8, top);
-          c.stroke();
-          c.fillStyle = flags[(i >> 3) % 2];
-          c.fillRect(x + 8, top, 13, 9);
+          c.ellipse(x, y + 22, 9, 15, 0, Math.PI, 0);
+          c.fill();
+          // Arms: down, half up, up
+          c.lineWidth = 3.2;
+          const reach = [0, 0.55, 1][phase];
+          if (reach) {
+            c.beginPath();
+            c.moveTo(x - 7, y + 11);
+            c.lineTo(x - 7 - 4 * (1 - reach), y + 11 - 20 * reach);
+            c.moveTo(x + 7, y + 11);
+            c.lineTo(x + 7 + 4 * (1 - reach), y + 11 - 20 * reach);
+            c.stroke();
+          }
+          // A scarf every fifth, a flag every ninth (held up with the wave)
+          if (i % 5 === 2) {
+            c.fillStyle = '#ff5a00';
+            c.fillRect(x - 7, y + 6, 14, 4);
+          }
+          if (i % 9 === 4) {
+            const top = y - 4 - 14 * reach;
+            c.lineWidth = 2;
+            c.beginPath();
+            c.moveTo(x + 8, y + 18);
+            c.lineTo(x + 8, top);
+            c.stroke();
+            c.fillStyle = flags[(i >> 3) % 2];
+            c.fillRect(x + 8, top, 13, 9);
+          }
         }
-      }
-    });
+      }),
+    );
   }
 
   /** A lamp's bloom: a soft round light, made once, drawn scaled. */
@@ -526,7 +533,9 @@ export function startDrawnWalk(canvas: HTMLCanvasElement, signal: AbortSignal): 
   ) {
     const length = Math.hypot(x1 - x0, z1 - z0);
     const segments = Math.max(1, Math.round(length / SEGMENT));
-    const source = (length / segments / FIGURE_M) * FIGURE;
+    // Whole figures in each segment, so no figure is cut where two segments meet
+    const per = Math.max(1, Math.round(length / segments / FIGURE_M));
+    const source = per * FIGURE;
     for (let k = 0; k < segments; k++) {
       const a = k / segments;
       const b = (k + 1) / segments;
@@ -550,7 +559,7 @@ export function startDrawnWalk(canvas: HTMLCanvasElement, signal: AbortSignal): 
       const crest = still ? 1 : Math.sin(t * 3 - k * 0.55 - row * 0.4);
       const phase = crest > 0.45 ? 2 : crest > -0.2 ? 1 : 0;
       const bounce = still ? 0 : Math.max(0, crest) * 3;
-      const sx = ((k * 137 + row * 61) % (CROWD_W - source)) | 0;
+      const sx = ((k * 7 + row * 3) % (CROWD_W / FIGURE - per)) * FIGURE;
       const ma = (bx - ax) / source;
       const mb = (by - ay) / source;
       const mc = ux / CROWD_H;
@@ -563,7 +572,12 @@ export function startDrawnWalk(canvas: HTMLCanvasElement, signal: AbortSignal): 
         scale * (ax - mc * CROWD_H),
         scale * (ay - md * CROWD_H - bounce),
       );
-      ctx.drawImage(crowd[phase], sx, 0, source, CROWD_H, 0, 0, source, CROWD_H);
+      // The sprite size nearest the row's height on the screen, at or above it
+      const tall = Math.hypot(ux, uy) * scale;
+      let m = MIPS.length - 1;
+      while (m > 0 && CROWD_H * MIPS[m] < tall) m--;
+      const k2 = MIPS[m];
+      ctx.drawImage(crowd[phase][m], sx * k2, 0, source * k2, CROWD_H * k2, 0, 0, source, CROWD_H);
     }
   }
 
