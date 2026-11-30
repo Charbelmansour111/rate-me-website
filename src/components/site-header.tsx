@@ -32,7 +32,14 @@ export function SiteHeader({ locale, path }: { locale: Locale; path: PagePath })
   );
   return (
     <HeaderBar onHome={path === '/'}>
-      <Link href={home} aria-label={t.a11y.home} className="bar-logo">
+      {/* No prefetch of the page someone is already on (WEBSITE 37): it fetched and decoded the
+          whole home page again while the page loaded */}
+      <Link
+        href={home}
+        aria-label={t.a11y.home}
+        className="bar-logo"
+        prefetch={path === '/' ? false : undefined}
+      >
         <Wordmark className="h-6 w-auto" byStage={path === '/'} />
       </Link>
       <nav aria-label={t.a11y.mainNav} className="bar-nav">
