@@ -14,7 +14,7 @@ import {
   traceLine,
   type Camera,
 } from '@/motion/scene/world';
-import { createMatch, formation, playMatch, STAND } from '@/motion/scene/match';
+import { createMatch, formation, playMatch, PLAYERS, STAND } from '@/motion/scene/match';
 
 const camera = (): Camera => ({
   x: 0,
@@ -169,22 +169,26 @@ describe('the walk, drawn (WEBSITE 31)', () => {
 });
 
 describe('the match on the pitch (WEBSITE 32)', () => {
-  it('fields 11, 7 or 5 a side, round the middle where the camera looks, never under it', () => {
-    for (const size of [11, 7, 5] as const) {
-      for (const team of [0, 1] as const) {
-        const players = formation(team, size);
-        expect(players.length).toBe(size * 2);
-        for (let i = 0; i < players.length; i += 2) {
-          expect(Math.abs(players[i])).toBeLessThan(34);
-          expect(players[i + 1]).toBeGreaterThan(66);
-          expect(players[i + 1]).toBeLessThan(135);
-        }
+  it('fields 11 a side, always (WEBSITE 36), round the middle where the camera looks', () => {
+    expect(PLAYERS).toBe(11);
+    for (const team of [0, 1] as const) {
+      const players = formation(team);
+      expect(players.length).toBe(22);
+      for (let i = 0; i < players.length; i += 2) {
+        expect(Math.abs(players[i])).toBeLessThan(34);
+        expect(players[i + 1]).toBeGreaterThan(66);
+        expect(players[i + 1]).toBeLessThan(135);
       }
+    }
+    const match = createMatch();
+    for (let t = 0; t < 60; t += 0.5) {
+      playMatch(match, t);
+      expect([match.teams[0].length, match.teams[1].length]).toEqual([22, 22]);
     }
   });
 
   it('plays a scripted pass sequence: the ball goes from one player to the next, no jump', () => {
-    const match = createMatch(7);
+    const match = createMatch();
     let before = [...playMatch(match, 0).ball];
     for (let t = 0.02; t < 30; t += 0.02) {
       playMatch(match, t);
@@ -196,7 +200,7 @@ describe('the match on the pitch (WEBSITE 32)', () => {
   });
 
   it('reuses its arrays every frame: nothing new is made', () => {
-    const match = createMatch(11);
+    const match = createMatch();
     const arrays = [match.teams[0], match.teams[1], match.ball, match.trail, match.pass];
     playMatch(match, 3.3);
     expect([match.teams[0], match.teams[1], match.ball, match.trail, match.pass]).toEqual(arrays);

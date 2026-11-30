@@ -34,19 +34,13 @@ const ELEVEN: readonly (readonly [number, number])[] = [
   [0, 47],
   [18, 45],
 ];
-/** Who plays in the smaller games (indices into ELEVEN). */
-const SQUADS: Record<number, readonly number[]> = {
-  11: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
-  7: [0, 1, 4, 6, 8, 9, 10],
-  5: [0, 2, 6, 8, 10],
-};
+/** Always eleven a side, on every device, all session (WEBSITE 36): never a smaller game. */
+export const PLAYERS = ELEVEN.length;
 
 /** A team's players at rest, on the grass (x, z). */
-export function formation(team: 0 | 1, size: 5 | 7 | 11): Float32Array {
-  const squad = SQUADS[size];
-  const out = new Float32Array(squad.length * 2);
-  squad.forEach((index, i) => {
-    const [x, depth] = ELEVEN[index];
+export function formation(team: 0 | 1): Float32Array {
+  const out = new Float32Array(PLAYERS * 2);
+  ELEVEN.forEach(([x, depth], i) => {
     out[i * 2] = (team === 0 ? x : -x) * 0.8;
     out[i * 2 + 1] = own(team, depth);
   });
@@ -55,8 +49,8 @@ export function formation(team: 0 | 1, size: 5 | 7 | 11): Float32Array {
 
 /**
  * The pass sequence, by squad position: who has the ball after whom, [team, player]. Orange builds
- * up from the back, cream wins it and plays it back; the sequence loops. Positions refer to the
- * squad (so they exist in every size): 0 the keeper, then back to front.
+ * up from the back, cream wins it and plays it back; the sequence loops. Positions: 0 the keeper,
+ * then back to front.
  */
 const SEQUENCE: readonly (readonly [0 | 1, number])[] = [
   [0, 0],
@@ -78,7 +72,6 @@ const TOUCH = 0.45;
 const BEAT = PASS + TOUCH;
 
 export type Match = {
-  size: 5 | 7 | 11;
   /** Each team's players now (x, z), worked out in place, and at rest. */
   teams: [Float32Array, Float32Array];
   rest: [Float32Array, Float32Array];
@@ -91,11 +84,10 @@ export type Match = {
   passAlong: number;
 };
 
-export function createMatch(size: 5 | 7 | 11): Match {
+export function createMatch(): Match {
   return {
-    size,
-    teams: [formation(0, size), formation(1, size)],
-    rest: [formation(0, size), formation(1, size)],
+    teams: [formation(0), formation(1)],
+    rest: [formation(0), formation(1)],
     ball: new Float32Array(2),
     trail: new Float32Array(8),
     pass: new Float32Array(4),
@@ -109,9 +101,7 @@ const ease = (k: number) => k * k * (3 - 2 * k);
 /** Where a sequence step's player stands at rest. */
 function base(match: Match, step: number, out: Float32Array, at: number) {
   const [team, position] = SEQUENCE[((step % SEQUENCE.length) + SEQUENCE.length) % SEQUENCE.length];
-  const squad = SQUADS[match.size];
-  const i = Math.min(position, squad.length - 1);
-  const [x, depth] = ELEVEN[squad[i]];
+  const [x, depth] = ELEVEN[position];
   out[at] = (team === 0 ? x : -x) * 0.8;
   out[at + 1] = own(team, depth);
   return team;
@@ -156,11 +146,12 @@ export function playMatch(match: Match, time: number) {
 /**
  * The side stands (WEBSITE 33): rows of the crowd beyond each touchline, rising away from the pitch
  * along the stands of ./world.ts (from 1.2 m up at 40 m out to 14 m up at 56 m out), from near the
- * near goal to past the far one. Each [x out from the middle, y]: the lowest row first.
+ * near goal to past the far one: four rows, well apart (WEBSITE 36). Each [x out from the middle,
+ * y]: the lowest row first.
  */
 export const SIDE_ROWS: readonly (readonly [number, number])[] = Array.from(
-  { length: 6 },
-  (_, k) => [40 + k * 3.2, 1.2 + k * 2.6],
+  { length: 4 },
+  (_, k) => [40 + (k * 16) / 3, 1.2 + (k * 12.8) / 3],
 );
 /** Where the side stands run along the pitch (z), and the length a crowd segment covers (m). */
 export const SIDE_FROM = 52;
