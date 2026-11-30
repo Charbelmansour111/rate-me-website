@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { stageAt } from '../../src/config/stages';
+import { STAGE_STEPS, stageAt } from '../../src/config/stages';
 import { ARABIC_ENABLED } from '../../src/config/site';
 
 /** Wakes the motion code (it waits for the first sign of use) and waits for it. */
@@ -55,23 +55,24 @@ const walkState = (page: Page) =>
     };
   });
 
-test.describe('the UI keeps one palette (WEBSITE 32)', () => {
+test.describe('the UI palette: cream or near-black, dark in the tunnel (WEBSITE 32, 33)', () => {
   test.skip(({ isMobile }) => isMobile, 'the same code on every screen; once is enough');
 
   for (const theme of ['light', 'dark'] as const) {
-    test(`${theme}: every panel the same from top to bottom, no green, and AA`, async ({
-      page,
-    }) => {
+    test(`${theme}: each part its palette, the tunnel dark, no green`, async ({ page }) => {
       test.slow();
       await page.addInitScript((t) => localStorage.setItem('theme', t), theme);
       await page.goto('/', { waitUntil: 'networkidle' });
       await wake(page);
-      const expected = stageAt(0, theme).surface;
       for (const share of [0, 0.2, 0.4, 0.62, 0.8, 1]) {
         await scrollToShare(page, share);
-        const { surface } = await walkState(page);
-        expect(surface, `at ${share}`).toBe(expected);
+        const { progress, surface } = await walkState(page);
+        // The colours the config gives for this point of the walk (blended near a boundary)
+        const step = Math.round(progress * STAGE_STEPS) / STAGE_STEPS;
+        expect(surface, `at ${share}`).toBe(stageAt(step, theme).surface);
       }
+      // In the tunnel the panels are near-black in both themes
+      expect(stageAt(0.4, theme).surface).toBe(stageAt(0.4, 'dark').surface);
       // Every panel, the form and the header, read as the page has them
       const grounds = await page.evaluate(() =>
         [...document.querySelectorAll<HTMLElement>('.panel, .site-bar, footer')].map((el) => {

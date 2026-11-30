@@ -29,14 +29,17 @@ export type StageTokens = {
   panelEdge: string;
   glow: string;
   danger: string;
+  /** A band's second colour (WEBSITE 33): cream on a dark panel, a light orange on a cream one. */
+  band: string;
 };
 
 export type Theme = 'light' | 'dark';
 
 /**
- * The UI's one palette per theme (WEBSITE 32): the scenes tint only the drawing behind the page,
- * never the panels, the form, the cards, the header or the footer. Light: cream, dark text,
- * orange. Dark: the tactics panel's near-black, cream text, orange. No green anywhere in the UI.
+ * The UI's two palettes (WEBSITE 32, 33): cream with dark text and orange, and the tactics
+ * panel's near-black with cream text and orange. The dark theme is near-black all the way; the
+ * light theme is cream, but in the tunnel, which is dark in both themes, near-black too. No green
+ * anywhere in the UI: the scenes tint only the drawing behind the page.
  */
 const UI_LIGHT: StageTokens = {
   surface: '#f6efe3',
@@ -53,6 +56,7 @@ const UI_LIGHT: StageTokens = {
   panelEdge: '#0b0b0c',
   glow: '#ff5a0066',
   danger: '#a3221b',
+  band: '#ff8a3d',
 };
 const UI_DARK: StageTokens = {
   surface: '#0f0e0d',
@@ -69,10 +73,12 @@ const UI_DARK: StageTokens = {
   panelEdge: '#ff5a004d',
   glow: '#ff5a0080',
   danger: '#ffb4ab',
+  band: '#f6f1e8',
 };
 /** Each part of the page in each theme: the same UI palette in every part. */
 export const stagePalettes: Record<Theme, Record<StageId, StageTokens>> = {
-  light: { locker: UI_LIGHT, tunnel: UI_LIGHT, field: UI_LIGHT },
+  // The tunnel is dark in both themes, so its panels are too (WEBSITE 33), blended in and out
+  light: { locker: UI_LIGHT, tunnel: UI_DARK, field: UI_LIGHT },
   dark: { locker: UI_DARK, tunnel: UI_DARK, field: UI_DARK },
 };
 /** The light theme's palettes (the default). */

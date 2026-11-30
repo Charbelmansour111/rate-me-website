@@ -55,20 +55,21 @@
  * tests/unit/stages.test.ts); src/motion/stages.ts blends them as the walk is scrubbed.
  */
 :root {
-  --st-surface: #f6efe3;
-  --st-soft: #ede3d3;
-  --st-softer: #e3d6c2;
-  --st-text: #0b0b0c;
-  --st-muted: #4f463b;
-  --st-accent: #c44300;
-  --st-accent-text: #9a3300;
-  --st-line: #d6c9b3;
-  --st-edge: #75695a;
-  --st-chalk: #c9b99f;
-  --st-pitch-line: #0b0b0c;
-  --st-panel-edge: #0b0b0c;
-  --st-glow: #ff5a0066;
-  --st-danger: #a3221b;
+  --st-surface: #0f0e0d;
+  --st-soft: #1a1815;
+  --st-softer: #23201c;
+  --st-text: #f6f1e8;
+  --st-muted: #bdb5a8;
+  --st-accent: #ff5a00;
+  --st-accent-text: #ff8a3d;
+  --st-line: #34302a;
+  --st-edge: #857d70;
+  --st-chalk: #3a362f;
+  --st-pitch-line: #ff5a00;
+  --st-panel-edge: #ff5a004d;
+  --st-glow: #ff5a0080;
+  --st-danger: #ffb4ab;
+  --st-band: #f6f1e8;
 }
 [data-stage='locker'] {
   --st-surface: #f6efe3;
@@ -85,22 +86,24 @@
   --st-panel-edge: #0b0b0c;
   --st-glow: #ff5a0066;
   --st-danger: #a3221b;
+  --st-band: #ff8a3d;
 }
 [data-stage='tunnel'] {
-  --st-surface: #f6efe3;
-  --st-soft: #ede3d3;
-  --st-softer: #e3d6c2;
-  --st-text: #0b0b0c;
-  --st-muted: #4f463b;
-  --st-accent: #c44300;
-  --st-accent-text: #9a3300;
-  --st-line: #d6c9b3;
-  --st-edge: #75695a;
-  --st-chalk: #c9b99f;
-  --st-pitch-line: #0b0b0c;
-  --st-panel-edge: #0b0b0c;
-  --st-glow: #ff5a0066;
-  --st-danger: #a3221b;
+  --st-surface: #0f0e0d;
+  --st-soft: #1a1815;
+  --st-softer: #23201c;
+  --st-text: #f6f1e8;
+  --st-muted: #bdb5a8;
+  --st-accent: #ff5a00;
+  --st-accent-text: #ff8a3d;
+  --st-line: #34302a;
+  --st-edge: #857d70;
+  --st-chalk: #3a362f;
+  --st-pitch-line: #ff5a00;
+  --st-panel-edge: #ff5a004d;
+  --st-glow: #ff5a0080;
+  --st-danger: #ffb4ab;
+  --st-band: #f6f1e8;
 }
 [data-stage='field'] {
   --st-surface: #f6efe3;
@@ -117,6 +120,7 @@
   --st-panel-edge: #0b0b0c;
   --st-glow: #ff5a0066;
   --st-danger: #a3221b;
+  --st-band: #ff8a3d;
 }
 :root[data-theme='dark'] {
   --st-surface: #0f0e0d;
@@ -133,6 +137,7 @@
   --st-panel-edge: #ff5a004d;
   --st-glow: #ff5a0080;
   --st-danger: #ffb4ab;
+  --st-band: #f6f1e8;
 }
 :root[data-theme='dark'] [data-stage='locker'] {
   --st-surface: #0f0e0d;
@@ -149,6 +154,7 @@
   --st-panel-edge: #ff5a004d;
   --st-glow: #ff5a0080;
   --st-danger: #ffb4ab;
+  --st-band: #f6f1e8;
 }
 :root[data-theme='dark'] [data-stage='tunnel'] {
   --st-surface: #0f0e0d;
@@ -165,6 +171,7 @@
   --st-panel-edge: #ff5a004d;
   --st-glow: #ff5a0080;
   --st-danger: #ffb4ab;
+  --st-band: #f6f1e8;
 }
 :root[data-theme='dark'] [data-stage='field'] {
   --st-surface: #0f0e0d;
@@ -181,6 +188,7 @@
   --st-panel-edge: #ff5a004d;
   --st-glow: #ff5a0080;
   --st-danger: #ffb4ab;
+  --st-band: #f6f1e8;
 }
 
 .panel {
@@ -199,6 +207,7 @@
   --bezel: #232327;
   --bezel-rim: #5c5c66;
   --panel-edge: var(--st-panel-edge); /* the thin line round a panel */
+  --band-cream: var(--st-band); /* a band's second colour (src/app/drawn.css) */
   color: var(--text);
 }
 

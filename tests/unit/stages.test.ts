@@ -26,12 +26,17 @@ describe('stages follow the walk', () => {
     expect(stageFrames(381)).toEqual({ locker: 0, tunnel: 84, field: 224 });
     expect(stageFrames(191)).toEqual({ locker: 0, tunnel: 42, field: 112 });
   });
-  it('the UI has one palette per theme, the same in every part of the walk (WEBSITE 32)', () => {
-    for (const theme of ['light', 'dark'] as const) {
-      const first = stageAt(0, theme);
-      for (let k = 0; k <= 100; k++) expect(stageAt(k / 100, theme)).toBe(first);
+  it('the dark theme is near-black all the way; the light one cream, but dark in the tunnel (WEBSITE 33)', () => {
+    const dark = stageAt(0, 'dark');
+    for (let k = 0; k <= 100; k++) expect(stageAt(k / 100, 'dark')).toBe(dark);
+    const light = (p: number) => stageAt(p, 'light').surface;
+    expect(light(0)).toBe(light(1));
+    expect(light(0.4)).toBe(dark.surface);
+    expect(light(0)).not.toBe(dark.surface);
+    // Into and out of the tunnel the panels blend, never pop: in between, neither colour
+    for (const edge of [0.22, 0.59]) {
+      expect([light(0), dark.surface]).not.toContain(light(edge));
     }
-    expect(stageAt(0, 'light').surface).not.toBe(stageAt(0, 'dark').surface);
   });
   it('no green anywhere in the UI palettes', () => {
     const hue = (hex: string) => {
