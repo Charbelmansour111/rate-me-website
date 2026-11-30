@@ -183,11 +183,11 @@ on. Not brutalist, not loud, no confetti.
 
 **Scenes.** Along the walk (0 to 1 of the page above the footer):
 
-| Part   | Walk         | What is drawn                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| ------ | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Locker | 0 to 0.19    | One-point perspective onto the door. Lockers down both walls, 0.75 m each: tall doors with four vent slots, a handle and a number plate (numbers only); a few open with a kit (shirt and shorts) inside; boots on the shelf above some. A wooden bench into the depth with boots and water bottles under it, a ball bag, cones. On the end wall: a tactics board with a 4-3-3 and two runs, a clock over the door, three plain shirts on a rail of hooks (no names, no badges, no club colours). Ceiling light strips with a soft glow and their reflections in the floor tiles. |
-| Tunnel | 0.19 to 0.53 | Rings converging on a bright mouth that grows as you come; handrail lights streaking past, flickering; a breath of rumble                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| Pitch  | 0.53 to 1    | Out of the mouth, the light floods in; up over the goal and the box to the centre circle: grass bands, the markings, both goals, the stands, four floodlights and their beams; the hero's plays run on the grass, their passes drawing in orange                                                                                                                                                                                                                                                                                                                                 |
+| Part   | Walk         | What is drawn                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| ------ | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Locker | 0 to 0.19    | A dressing room read at a glance (WEBSITE 32): a long, symmetrical room in one-point perspective onto the tunnel's door. Down both walls, dark recessed alcoves, each with one hanging shirt and its number in orange (no name, no badge, no sponsor); a low bench along the foot of each wall. An orange light strip frames the ceiling and crosses it every 1.6 m, so it reads as frames receding to the door, with a soft glow. A clean floor: lines into the depth, faint joints, a centre circle (no mark in it), the strips' reflections. |
+| Tunnel | 0.19 to 0.53 | Rings converging on a bright mouth that grows as you come; handrail lights streaking past, flickering; a breath of rumble                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| Pitch  | 0.53 to 1    | Out of the mouth, the light floods in; up over the goal and the box to the centre circle: grass bands (a muted grass tone), the markings, both goals, the stands, four floodlights and their beams. A match (WEBSITE 32): two teams, orange and cream, passing along a short scripted sequence round the middle, the formations leaning toward the ball, the ball with a short trail, the pass a thin line; behind the far goal a crowd of simple figures (a head and shoulders) doing a wave.                                                  |
 
 **Camera.** One continuous move, no cut: a monotone cubic through eight poses (position, tilt), so
 it never overshoots or stops at a pose; the page's position is eased toward with a 90 ms lerp,
@@ -201,12 +201,30 @@ drawn by style: main (ink or cream), faint (detail), accent (orange, glowing) an
 nearer lines stronger. Glows and blooms are made once (a wide faint stroke under the line, a soft
 bitmap scaled), never a shadow or a filter.
 
-**Locker room layers (WEBSITE 31).** The room is drawn in the same world and weight as the tunnel
-and the pitch, so its perspective is exact by construction. Its small things (a locker door's
-vents, handle and plate; a boot, a bottle, the board's formation) are objects: each object's lines
-of one style go into one small path and one stroke, so the detail costs a few draws, not hundreds.
-Detail (vents, plates, boots on the shelves, the net, the clock's ticks, the reflections) is the
-first thing the quality governor drops, and anything under a pixel is never drawn.
+**The locker room (WEBSITE 32).** Few shapes, one weight: the room's edges, the alcoves (a dark
+fill and an outline each), a shirt and its number per alcove, the benches, the light strips, the
+floor. Drawn in the same world as the tunnel and the pitch, so its perspective is exact by
+construction; the camera moves through it, so it is drawn each frame rather than kept as a picture,
+and each alcove's lines go into one small path and one stroke (a few dozen draws in all). The
+strips' glow is a wide faint stroke under each, never a shadow. The alcoves' depth lines, the
+shirts' hangers and the floor's joints are detail: the first the quality governor drops.
+
+**The match and the crowd (WEBSITE 32, `src/motion/scene/match.ts`).** Positions from a short
+scripted pass sequence, not physics: a pass, a touch, the next pass; each team's shape leans toward
+the ball and breathes. One sprite per team (a disc, orange or cream, with an ink ring) and one sprite
+row for the crowd (a head and shoulders, and the same with arms up), made once a theme and drawn
+scaled; nothing is allocated a frame. Its size follows the device and the governor: 11 a side on a
+strong computer (8 or more cores), 7 on another, 5 on a phone or once the governor steps down, and
+from its second step a still formation and a still crowd. The crowd fills the stand behind the far
+goal in segments, each lifted and its arms up as the wave passes; fewer segments and tiers on a
+phone. Under reduced motion and to save data the still of the pitch has the teams placed and the
+crowd still.
+
+**A phone held upright (WEBSITE 32).** The same world, composed for a tall screen, not a crop: a
+wider view across and a taller one, so the locker room shows more of its light strips above and its
+floor and benches below, the tunnel more of its rings above and below, and the pitch, seen from
+higher, its stand and crowd at the top and the near half at the bottom. Checked at 360 x 800,
+375 x 667, 390 x 844, 430 x 932 and 820 x 1180.
 
 **Cost.** A frame projects the world's points (one pass over a typed array), skips every line
 off the screen or under a pixel long, and strokes each line as its own path: one path for many
@@ -244,31 +262,30 @@ same size. (The first visit's intro of WEBSITE 25 is gone: there is nothing to w
 ### Primary
 
 - **Brand orange `#ff5a00`.** Buttons (the same in every stage), the chosen tab, focus rings, the
-  kicker line, icons, the running line. Large text (24px and up, or bold 19px and up) uses the
+  kicker line, icons. Large text (24px and up, or bold 19px and up) uses the
   stage's large orange: `#ff5a00` on charcoal and green, `#c44300` on the light locker room (3:1).
 - **Accent text.** Small orange text uses the stage's accent text: `#9e3400` in the locker room,
   `#ff8a3d` in the tunnel, `#ffb07a` on the field; `#ff5a00` itself is under 4.5:1 for small text.
 
 ### The stages
 
-`src/config/stages.ts` holds each part's palette, taken from the scene drawn behind it (WEBSITE 31),
-in each theme (`--st-*` custom properties, copied into `src/app/palette.css`, kept equal by
-`tests/unit/stages.test.ts`). Panels pass them on to everything in them: cards, text accents,
-borders, buttons, the pitch lines; the header takes them too.
+The scenes tint only the drawing behind the page (WEBSITE 32): the UI keeps one palette per theme
+from top to bottom, with no green anywhere in it. `src/config/stages.ts` gives every part of the page
+the same tokens (`--st-*` custom properties, copied into `src/app/palette.css`, kept equal by
+`tests/unit/stages.test.ts`), which the panels pass on to their cards, text accents, borders and
+buttons, and the header takes too.
 
-| Scene                   | Light theme                                       | Dark theme                                           |
-| ----------------------- | ------------------------------------------------- | ---------------------------------------------------- |
-| Locker room (0 to 0.22) | Pale wood `#f2e8d9`, ink text, steel edge, orange | Dark oak `#1b1814`, white text, steel edge, orange   |
-| Tunnel (0.22 to 0.59)   | Deep dark `#0f0e0d`, warm white, orange glow      | Deeper `#0b0a09`, warm white, a stronger orange glow |
-| Field (0.59 to the end) | Pitch green `#0b2a1c`, white, cream lines, orange | Deep green `#0a2318`, white, cream lines, orange     |
+| Theme | The UI                                                                                          |
+| ----- | ----------------------------------------------------------------------------------------------- |
+| Light | Cream `#f6efe3`, dark text `#0b0b0c`, muted `#4f463b`, orange (`#c44300`, small text `#9a3300`) |
+| Dark  | The tactics panel's near-black `#0f0e0d`, cream text `#f6f1e8`, muted `#bdb5a8`, orange         |
 
-The ranges are shares of the walk (`stageRanges` in `src/config/journey.config.ts`). Across a
-boundary the colours blend over 0.4 of the shorter stage, in OKLab, in 60 steps, written only on
-the panels on the screen and the header, never on `<html>`; wherever a blend would put text under
-AA, the text is pushed lighter or darker until it passes. The unit test checks AA (4.5:1 for text,
-3:1 for outlines and large orange) for every scene in both themes, every blend in 100 steps and
-500 points along the walk. The header's text over its see-through bar passes over a black and a
-white pixel alike, so every palette's main text is white or black.
+The stage system stays (it is still what writes the colours on the panels on the screen, never on
+`<html>`), but with one palette on both sides of every boundary there is nothing to blend and
+nothing is written while scrolling. The unit test checks AA (4.5:1 for text, 3:1 for outlines and
+large orange) for every stage in both themes and 500 points along the walk, and that no UI token is
+green; the end-to-end test samples every panel, the form, the header and the footer top to bottom.
+The footer stays on its own dark base (below).
 
 ### Neutral
 
@@ -303,7 +320,6 @@ sizes are smaller because Readex Pro is wider and taller. Captions and card text
 - Content width 76rem with `clamp(1.25rem, 4vw, 2.5rem)` gutters; panel padding
   `clamp(1.5rem, 4vw, 3.5rem)`.
 - Between sections, an open gap of 60 to 70% of the screen shows the walk with nothing on it.
-- The running line sits outside the content: in the margin on a computer, in the gutter on a phone.
 - Everything mirrors in Arabic (logical properties: `margin-inline`, `inset-inline`).
 
 ## Elevation & Depth
@@ -312,7 +328,7 @@ Depth comes from the walk behind the panels, not from shadows. On a computer eve
 a phone what costs smoothness goes (WEBSITE 27): its walk full screen, nothing over the text; no
 blended stage colours, no smooth scrolling, no words or cards rising in, no brush strokes drawing,
 no mouse effects (whose code is never loaded there); the header's progress line follows the scroll
-in CSS, and the running line is the still one, every node filled. No `backdrop-filter`, and no
+in CSS. No `backdrop-filter`, and no
 blurred shadow on anything large over the walk: it would be repainted as it moves. Phones float on
 a soft orange glow and stand on a ground shadow, both radial gradients.
 
@@ -433,33 +449,36 @@ A canvas fixed behind the page, at the screen's size, the drawing of the walk (a
 motion: a still of the same drawing, the pitch. Over the last 12% of the page a black layer dims it
 to 45% brightness (never a filter on the canvas).
 
-### The drawn lines (WEBSITE 31)
+### The drawn lines (WEBSITE 31, 32)
 
 The tactics panel's thick drawn bands, as one system: `DrawnLine` (`src/components/drawn-line.tsx`,
-styles and tokens in `src/app/drawn.css`). Each is a ready-made SVG path in the walk's orange
-(the stage's `--accent`), drawn in from its start (a `scaleX` the compositor runs), once; never layout, never
-a loop.
+styles and tokens in `src/app/drawn.css`). Each is a ready-made SVG path, drawn in from its start (a
+`scaleX` the compositor runs), once; never layout, never a loop. Nothing crosses the screen between
+the panels (WEBSITE 32): the open gaps are the walk alone.
 
-| Variant     | Where                                                                               | How it draws                                       |
-| ----------- | ----------------------------------------------------------------------------------- | -------------------------------------------------- |
-| `underline` | under every section heading, in its own space                                       | as it comes on to the screen                       |
-| `corner`    | two corners of the why and feature cards, in their padding's edge                   | on hover and focus on a computer; there on a phone |
-| `divider`   | a diagonal band across each open gap (every other one leaning the other way)        | as it comes in                                     |
-| `button`    | in the lower padding of the hero's buttons                                          | on hover and focus                                 |
-| `band`      | one large, faint band behind the hero and the community blocks, under their content | as it comes in; not on a phone                     |
-| `rule`      | the footer's top                                                                    | as it comes in                                     |
+| Variant     | Where                                                             | How it draws                                       |
+| ----------- | ----------------------------------------------------------------- | -------------------------------------------------- |
+| `underline` | under every section heading, in its own space                     | as it comes on to the screen                       |
+| `corner`    | two corners of the why and feature cards, in their padding's edge | on hover and focus on a computer; there on a phone |
+| `button`    | in the lower padding of the hero's buttons                        | on hover and focus                                 |
+| `band`      | a thick roller band on about three panels in four (below)         | as it comes in                                     |
+| `rule`      | the footer's top                                                  | as it comes in                                     |
 
-Tokens: `--drawn-underline` 9px, `--drawn-corner` 5px, `--drawn-divider` 12px (55% orange),
-`--drawn-button` 3px, `--drawn-band` 120px (9% orange), `--drawn-time` 0.8s; thinner on a phone.
-A line sits behind or beside text, never over it. Under reduced motion and without JavaScript
-every line is simply there, drawn (`<html data-lines>` is set only by the motion code,
-`src/motion/lines.ts`). In Arabic they run the other way.
+**Bands.** As on the tactics panel: a wide stroke with thin ridges of lighter and darker paint, in
+orange or the second colour (cream on the dark panels, a soft tan on the light ones). Each band takes
+a place on its panel (`top-end`, `bottom-start`, `start`, `bottom`, or `heading`: long and faint
+behind the heading) and its own tokens: angle, length (a share of the panel) and thickness. Every
+panel's differs, so nothing repeats: the hero a low orange band at the bottom-start and a cream one
+in the top-end corner; the why panel a steep band on its start edge; the app's screens a cream band
+along the bottom; the community a long faint band behind its heading and a cream corner; the form
+one small band in a corner; the tactics panel its own strokes. The features and the questions have
+none. A band sits under the panel's content (the panel is isolated) in its padding, never over its
+words; Arabic mirrors its angle and its path. A phone shows them at 55% thickness and drops the
+second band of a panel.
 
-### The running line
-
-An orange line down the page's edge (the right edge in Arabic), outside the content, behind the
-panels: a node at each section heading fills as you reach it and a ball rides the tip. Hidden from
-screen readers.
+Tokens: `--drawn-underline` 9px, `--drawn-corner` 5px, `--drawn-button` 3px, `--band-cream`,
+`--band-scale`, `--drawn-time` 0.8s. Under reduced motion and without JavaScript every line is
+simply there, drawn (`<html data-lines>` is set only by the motion code, `src/motion/lines.ts`).
 
 ## Motion
 
