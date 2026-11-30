@@ -212,14 +212,15 @@ shirts' hangers and the floor's joints are detail: the first the quality governo
 **The locker room's palette (WEBSITE 34).** The brand's family only, at the same cost (a style or
 a fill is a colour of the same table, `INK` in `src/motion/scene/world.ts`):
 
-| Part                            | Light                                                                              | Dark                                            |
-| ------------------------------- | ---------------------------------------------------------------------------------- | ----------------------------------------------- |
-| Walls and floor (the ground)    | warm clay `#cdb89c`                                                                | deep warm charcoal-brown `#100c09`              |
-| Shelves, benches, alcove frames | walnut `#68442a`                                                                   | walnut `#885e3e` at 70%                         |
-| Alcove interiors                | darker than the room                                                               | near black                                      |
-| Shirts                          | solid orange `#ff5a00`, cream numbers; one in four cream `#f4ead8`, orange numbers | the same, quieter (orange at 60%, cream at 50%) |
-| Light strips                    | a cream-white core, an orange glow                                                 | the core at 55%, the glow low                   |
-| The strips on the floor         | the same cream, faint                                                              | the same, fainter                               |
+| Part                         | Light                                                                              | Dark                                            |
+| ---------------------------- | ---------------------------------------------------------------------------------- | ----------------------------------------------- |
+| Walls and floor (the ground) | warm clay `#cdb89c`                                                                | deep warm charcoal-brown `#100c09`              |
+| Shelves, alcove frames       | walnut `#68442a`                                                                   | walnut `#885e3e` at 70%                         |
+| Benches (WEBSITE 35)         | dark walnut `#3a2618` at 75%, low                                                  | `#3e2b1d` at 85%, barely lit                    |
+| Alcove interiors             | darker than the room                                                               | near black                                      |
+| Shirts                       | solid orange `#ff5a00`, cream numbers; one in four cream `#f4ead8`, orange numbers | the same, quieter (orange at 60%, cream at 50%) |
+| Light strips                 | a cream-white core, an orange glow                                                 | the core at 55%, the glow low                   |
+| The strips on the floor      | the same cream, faint                                                              | the same, fainter                               |
 
 The tunnel is near-black with orange light in both themes; the pitch a muted grass (`#b0bc9e` by
 day, `#080e09` by night). No flat grey anywhere in the drawing.
@@ -242,7 +243,10 @@ in segments of 8 m, each the sprite row mapped onto it in perspective (one trans
 its phase and a few pixels of bounce from a crest running along the row, the rows a little apart.
 Density: six rows a side on a strong computer, three on another, two on a phone; the governor halves
 it first, and from its second step the crowd stands still, arms up. Under reduced motion and to save
-data, the still of the pitch has the crowd arms up.
+data, the still of the pitch has the crowd arms up. Crisp, not smeared (WEBSITE 35): each phase is
+made at four sizes (2, 1, 1/2 and 1/4) and a row is drawn from the size nearest its height on the
+screen, at or above it, so a sprite is never enlarged nor shrunk past half; each segment holds whole
+figures, so none is cut where two segments meet. The same draws as before.
 
 **A phone held upright (WEBSITE 32).** The same world, composed for a tall screen, not a crop: a
 wider view across and a taller one, so the locker room shows more of its light strips above and its
@@ -265,7 +269,8 @@ data-walk-still>`, decided before the first paint), without JavaScript or should
 **Quality governor.** The median of the last 90 frames: over 22 ms, the walk drops the glow, the
 flicker and the blooms (1), then its detail: tiles, vents, nets, the stands' ribs, the grass bands
 and the beams; the panels' colours then change once a stage (2), then half its resolution (3); after
-2 s under 18 ms it steps back. `walk-quality` in localStorage holds it (the tests).
+2 s under 18 ms it steps back. `walk-quality` in localStorage holds it (the tests). A first visit
+(nothing in sessionStorage yet) starts a step lighter, at 1, and steps up the same way (WEBSITE 35).
 
 **Budgets.** 0 image bytes. The walk's chunk under 40 KB gzipped; the stills under 15 KB gzipped
 (render-blocking CSS). The canvas at the screen's size, at twice its density at most on a computer,
@@ -275,10 +280,14 @@ holds the world, the camera and the stills; `tests/e2e/motion.spec.ts` the rest.
 
 The panels' colours blend with the walk only where they show: the values go on the panels on the
 screen and the header, never on `<html>`, whose custom properties restyle every element of the
-page (about 27 ms on a fast computer, whatever the property); 60 steps over the walk. On a phone
-the colours change once, at each boundary. The field's palette starts where the drawing brightens
-out of the tunnel's mouth (0.515 of the walk, blended over 0.05; the locker room's ends at 0.22,
-blended over 0.088), so a panel is never still charcoal over the light pitch (WEBSITE 34).
+page (about 27 ms on a fast computer, whatever the property). Where a stage ends is measured on the
+page (WEBSITE 35, `src/motion/stages.ts`): where the open gap between the last panel of one scene and
+the first of the next is in the middle of the screen, for this screen's size, again whenever the
+page's size changes; the blend runs over a third of a screen round it, in 8 steps. So a panel always
+shows its own scene's colours, never a mix: the features panel was half way between cream and
+charcoal at 1440 x 900, as the old fixed boundary (0.22 of the walk) fell on it. On a phone the
+colours change once, at each boundary. Each blend's colours are worked out ahead, while the page is
+idle: pushing a mix's text to AA is a search, too slow for a frame.
 
 **The page above the drawing (WEBSITE 34).** The UI is always brighter than the drawing behind it:
 each panel's surface at least 1.3:1 (relative luminance, as WCAG counts it) over the mean of the
@@ -287,8 +296,15 @@ mouth. The drawing is dimmed in its own palette, never with a CSS filter or a sc
 nothing a frame: by day a deeper, calmer clay and grass under cream panels; by night a near-black
 ground, quieter lines, a low halo on the light strips, softer beams and a warm mid-tone crowd under
 charcoal panels. The accents stay: the side stands, the players, the orange strips and the bands.
-`tests/e2e/chrome.spec.ts` reads the canvas behind the panel nearest the middle at eight places
+`tests/e2e/chrome.spec.ts` reads the canvas behind the panel nearest the middle at nine places
 along the walk, both themes, and checks the ratio.
+
+**The tunnel is the exception (WEBSITE 35).** Its panels are near-black over a black tunnel, so they
+stand out by their edge, not their luminance: a 1 px light border (cream at 24%) and a soft orange
+glow. Measured there, the surface is about 1.0:1 over the tunnel (no near-black can reach 1.1:1 over
+a tunnel with lit lines behind it), the border 1.8:1; as the mouth brightens, the black panel is
+well apart the other way. The test asks, in the tunnel: a surface under 0.008 luminance, the border
+there, 1.3:1 or more between it and the canvas, and the glow.
 
 The cookie bar comes once the page is quiet: small, at the bottom, Essential only and Accept the
 same size. (The first visit's intro of WEBSITE 25 is gone: there is nothing to wait for.)
@@ -311,26 +327,31 @@ custom properties copied into `src/app/palette.css`, kept equal by `tests/unit/s
 panels pass them on to their cards, text accents, borders, buttons, chips and bands, and the header
 takes them too.
 
-| Palette  | The UI                                                                                                                                                |
-| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Cream    | `#f6efe3`, dark text `#0b0b0c`, muted `#4f463b`, orange (`#c44300`, small text `#9a3300`); bands orange and light orange                              |
-| Charcoal | `#46403a` (softer cards `#4e4842`, `#524c46`), cream text `#f6f1e8`, muted `#d6cdc0`, orange `#ff7a33` (small text `#ffb47a`); bands orange and cream |
+| Palette    | The UI                                                                                                                                                                                                       |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Cream      | `#f6efe3`, dark text `#0b0b0c`, muted `#4f463b`, orange (`#c44300`, small text `#9a3300`); bands orange and light orange                                                                                     |
+| Charcoal   | `#46403a` (softer cards `#4e4842`, `#524c46`), cream text `#f6f1e8`, muted `#d6cdc0`, orange `#ff7a33` (small text `#ffb47a`); bands orange and cream                                                        |
+| Near-black | The tunnel, both themes (WEBSITE 35): the tactics panel's `#121110`, cards `#1c1a18` and `#24211e`, cream text, muted `#c9c1b4`, orange `#ff5a00` (small text `#ff8a3d`); bands solid orange and solid cream |
 
-The dark theme is charcoal all the way. The light theme is cream, but in the tunnel, which is dark
-in both themes (WEBSITE 33), its panels are charcoal too: into and out of the tunnel they blend in
-the stage's steps (60 over the walk, written only on the panels on the screen and the header, never
-on `<html>`), the text pushed lighter or darker wherever a blend would put it under AA.
+The light theme is cream in the locker room and on the pitch, the dark theme charcoal; in the
+tunnel both are near-black (WEBSITE 35), never taken from the dimmed drawing: into and out of it they
+blend (written only on the panels on the screen and the header, never on `<html>`), the text pushed
+lighter or darker wherever a blend would put it under AA. The header and its nav go near-black too
+while the tunnel is on screen; chips and buttons there are cream on black, the chosen one orange.
 
-**Why charcoal, not near-black (WEBSITE 34).** A panel must be 1.3:1 brighter than the drawing
-behind it, and the night drawing is near black: a near-black panel cannot be (`#0f0e0d` over pure
-black is 1.22:1). So the dark panels are a warm charcoal `#46403a` with a 1 px light border
-(`--st-panelEdge`, cream at 20%) and a soft orange glow (`box-shadow: 0 0 36px -14px`, orange at
-35%), and the header's bar is filled to 78% (`BAR_CLEAR`) so its text keeps AA over any pixel.
+**Why charcoal, not near-black, outside the tunnel (WEBSITE 34).** There a panel must be 1.3:1
+brighter than the drawing behind it, and the night drawing is near black: a near-black panel cannot
+be (`#0f0e0d` over pure black is 1.22:1). So the dark theme's panels are a warm charcoal `#46403a`
+with a 1 px light border (`--st-panelEdge`, cream at 20%) and a soft orange glow (`box-shadow: 0 0
+36px -14px`, orange at 35%), and the header's bar is filled to 78% (`BAR_CLEAR`) so its text keeps
+AA over any pixel.
 
 The unit test checks AA (4.5:1 for text, 3:1 for outlines and large orange) for every stage in both
-themes, every blend in 100 steps and every step the walk shows, and that no UI token is green; the
-header's text passes over its see-through bar on a black and a white pixel alike. The footer stays
-on its own dark base (below). The phones' screens inside the panels stay as they are.
+themes, every blend in 100 steps and every step the walk shows, that the tunnel is the near-black in
+both themes, that a measured boundary gives each stage its own colours outside its blend, and that
+no UI token is green; the header's text passes over its see-through bar on a black and a white pixel
+alike. The footer stays on its own dark base (below). The phones' screens inside the panels stay as
+they are.
 
 ### Neutral
 
@@ -443,11 +464,24 @@ app itself in the site's phone frame (WEBSITE 19): a request received in front, 
 Channel with a request sent behind it, offset to the far side and inside its column. "Example" and
 what it is go under the phones; on `/ar` also "التطبيق معروض بالإنجليزية".
 
-The FAQ's left column holds a stadium scoreboard (`faq-play.tsx`, WEBSITE 20): white strokes, a
-row of lit orange lamps, an orange "?" where the score goes (mirrored to "؟" in Arabic, no digits).
-It is not a pitch: the tactics section owns the board. It is drawn in stroke by stroke with the
-tactics paint's code (`src/motion/brush.ts`), simply drawn under reduced motion, and left out on
-phones.
+The end of the page (WEBSITE 35): Community, Pre-register, Questions, then the footer. The form comes
+before the questions; the answer about joining the community says "Pre-register above".
+
+The FAQ's left column holds a stadium scoreboard (`faq-play.tsx`, WEBSITE 20, 35): white strokes, a
+row of lit orange lamps, and a screen. On it an orange "?" ("؟" in Arabic) until a question opens;
+then a small drawing of that question's answer, from the answer's own facts only: who it is for (an
+assistant coach, a coach with a whistle, an academy), free for players (a tag with those words),
+parents (the monthly report, shared), the launch (a calendar with no date, an email), roles (players
+with the ball in orange, without it in rings, on a pitch), devices (two phones: the answer names
+iPhone and Android, nothing else), data (a shield and a lock), the community (two phones, a
+message). The last question opened that is still open leads; with none, the "?". The drawings
+crossfade and draw in (0.35 s, a line's dash from 1 to 0), instantly under reduced motion; the board
+never changes size. A caption under it says what it shows (aria-live, polite); focus never moves.
+The drawings are mirrored in Arabic by an SVG transform, never the words. Inline SVG, no image, no
+script of its own: the questions (`faq-accordion.tsx`) set `data-show` on it. On a phone it stays,
+small (9.5 rem), above the questions. Its frame is drawn in stroke by stroke with the tactics
+paint's code (`src/motion/brush.ts`), simply drawn under reduced motion. It is not a pitch: the
+tactics section owns the board.
 
 The walk fades into the footer: no border, a gradient from transparent to the footer's own colour
 over the last stretch above it, at every width.
@@ -511,8 +545,9 @@ the panels (WEBSITE 32): the open gaps are the walk alone.
 
 **Bands (WEBSITE 33).** As on the tactics panel and its size: a band about 100 px thick (78 for a
 panel's second one), solid paint, never a tint: brand orange `#ff5a00` with thin ridges of lighter and
-darker orange, or the panel's second colour (cream on a charcoal panel, a light orange on a cream
-one, where cream would not show) with lighter ridges. Each sits half over its panel's edge, under
+darker orange, or the panel's second colour (cream on a dark panel, a light orange on a cream
+one, where cream would not show), one flat colour (WEBSITE 35: no tint toward white, every ridge
+opaque). Each sits half over its panel's edge, under
 the panel's content, so the half that shows lies in the padding and never covers a word: in a corner
 (`top-end`, `bottom-start`), along the bottom, or nearly upright along a side (`start`, `end`),
 turned about its middle. Each panel its own: the hero a long orange band low at the bottom-start and
@@ -528,8 +563,21 @@ simply there, drawn (`<html data-lines>` is set only by the motion code, `src/mo
 
 ## Motion
 
-- GSAP with ScrollTrigger and Lenis, loaded after the first scroll, touch, key or mouse move. Never
-  under `prefers-reduced-motion`: the page is then complete and still.
+- GSAP with ScrollTrigger and Lenis, loaded after the first scroll, touch, key or mouse move, and on
+  a computer also during the intro once the page is idle (WEBSITE 35), so it never lands in the
+  middle of a first scroll; its parts start a frame apart. Never under `prefers-reduced-motion`: the
+  page is then complete and still.
+- A first visit (WEBSITE 35): nothing arrives or is worked out mid-scroll. The walk's world is built
+  as its code starts, during the intro; the crowd's and players' sprites and every stage blend's
+  colours are made ahead in idle time; the walk starts a quality step lighter. The fonts are
+  self-hosted and preloaded (`display: optional` in Arabic), so nothing swaps. Each scene's panels
+  are one steady compositor layer (`.walk-group`, `will-change: transform`): over the walk's canvas
+  they were made layers by overlap, rebuilt and re-rastered whole each time an animation in them
+  started or stopped. Cards lean in 3D only while the mouse is on them.
+- Pins (WEBSITE 35): the tactics panel is the only part that holds still while the page scrolls,
+  on a computer only, for half a screen of extra scroll at most (0.6 is the limit); its three steps
+  come as it rises, the play runs while it holds. On a phone nothing is pinned: the panel scrolls
+  and its steps run on time. The walk keeps moving with the page throughout.
 - The walk draws in its own loop (requestAnimationFrame, only when something changed) and moves the
   stage colours with it; GSAP and ScrollTrigger run the sections' choreography, Lenis the mouse
   wheel's glide on a computer.
@@ -565,6 +613,8 @@ simply there, drawn (`<html data-lines>` is set only by the motion code, `src/mo
 
 - No `backdrop-filter`, no blurred shadows on large things over the walk, no gradients that fight
   the photo behind.
+- No pin longer than 0.6 of a screen, none on a phone; no compositor layer over the walk that comes
+  and goes as the page scrolls (a lasting 3D transform, an always-running animation in a panel).
 - No club, league or competition marks, and no stock person presented as a real coach.
 - No numbers, quotes, dates or claims the product cannot back.
 - No motion that runs before first use or under reduced motion.
