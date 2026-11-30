@@ -920,7 +920,7 @@ test.describe('the drawn lines (WEBSITE 31)', () => {
     await expect(line).not.toHaveAttribute('data-in');
     await heading.scrollIntoViewIfNeeded();
     await expect(line).toHaveAttribute('data-in', '');
-    await expect(line).toHaveCSS('clip-path', /inset\(-50% -2%/);
+    await expect(line).toHaveCSS('transform', 'none');
     const [h, l] = await Promise.all([heading.boundingBox(), line.boundingBox()]);
     expect(l!.y).toBeGreaterThanOrEqual(h!.y + h!.height - 1);
   });
@@ -930,14 +930,17 @@ test.describe('the drawn lines (WEBSITE 31)', () => {
     await page.goto('/', { waitUntil: 'networkidle' });
     await expect(page.locator('html')).not.toHaveAttribute('data-lines');
     for (const line of await page.locator('[data-drawn="underline"]').all()) {
-      await expect(line).toHaveCSS('clip-path', /inset\(-50% -2%/);
+      await expect(line).toHaveCSS('transform', 'none');
     }
   });
 
   test('Arabic: the lines run the other way', async ({ page }) => {
     test.skip(!ARABIC_ENABLED, 'Arabic is off');
     await page.goto('/ar', { waitUntil: 'networkidle' });
-    await expect(page.locator('[data-drawn="underline"]').first()).toHaveCSS('scale', '-1 1');
+    await expect(page.locator('[data-drawn="underline"] path').first()).toHaveCSS(
+      'transform',
+      'matrix(-1, 0, 0, 1, 0, 0)',
+    );
   });
 });
 

@@ -437,7 +437,7 @@ to 45% brightness (never a filter on the canvas).
 
 The tactics panel's thick drawn bands, as one system: `DrawnLine` (`src/components/drawn-line.tsx`,
 styles and tokens in `src/app/drawn.css`). Each is a ready-made SVG path in the walk's orange
-(the stage's `--accent`), drawn in by a wipe (a `clip-path` on its box), once; never layout, never
+(the stage's `--accent`), drawn in from its start (a `scaleX` the compositor runs), once; never layout, never
 a loop.
 
 | Variant     | Where                                                                               | How it draws                                       |

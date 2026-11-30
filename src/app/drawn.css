@@ -21,8 +21,8 @@
   display: block;
   overflow: visible;
   pointer-events: none;
-  /* The wipe: the whole line, unless the motion code holds it back (below) */
-  clip-path: inset(-50% -2% -50% -2%);
+  /* Drawn from where the line starts (the reading side): a transform, run by the compositor */
+  transform-origin: left center;
 }
 .drawn path {
   fill: none;
@@ -33,7 +33,12 @@
 }
 /* In Arabic the line runs the other way, and draws from the right */
 [dir='rtl'] .drawn {
-  scale: -1 1;
+  transform-origin: right center;
+}
+[dir='rtl'] .drawn path {
+  transform: scaleX(-1);
+  transform-box: view-box;
+  transform-origin: center;
 }
 
 /* Under a heading: in its own space, below the words */
@@ -62,8 +67,13 @@
   height: 56%;
 }
 /* Every other gap's band leans the other way */
-.walk-gap:nth-of-type(even) .drawn-divider {
-  rotate: x 180deg;
+.walk-gap:nth-of-type(even) .drawn-divider path {
+  transform: scaleY(-1);
+  transform-box: view-box;
+  transform-origin: center;
+}
+[dir='rtl'] .walk-gap:nth-of-type(even) .drawn-divider path {
+  transform: scale(-1, -1);
 }
 /* What carries a line holds it */
 .btn,
@@ -112,19 +122,19 @@
 
 /* With motion (the motion code sets data-lines): drawn in once as they come, or on hover */
 :root[data-lines='live'] .drawn {
-  transition: clip-path var(--drawn-time) var(--drawn-ease);
+  transition: transform var(--drawn-time) var(--drawn-ease);
 }
 :root[data-lines='live']
   :is(.drawn-underline, .drawn-divider, .drawn-band, .drawn-rule):not([data-in]) {
-  clip-path: inset(-50% 102% -50% -2%);
+  transform: scaleX(0);
 }
 @media (hover: hover) and (pointer: fine) {
   :root[data-lines='live'] :is(.drawn-corner, .drawn-button) {
-    clip-path: inset(-50% 102% -50% -2%);
+    transform: scaleX(0);
     transition-duration: 0.45s;
   }
   :root[data-lines='live'] :is(:hover, :focus-visible) > :is(.drawn-corner, .drawn-button),
   :root[data-lines='live'] :focus-within > .drawn-corner {
-    clip-path: inset(-50% -2% -50% -2%);
+    transform: none;
   }
 }
