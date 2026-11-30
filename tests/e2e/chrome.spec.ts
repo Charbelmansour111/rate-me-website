@@ -492,3 +492,76 @@ test('the tactics paint: behind solid ground, drawn in, still under reduced moti
   expect(Math.max(...still)).toBe(0);
   await calm.close();
 });
+
+test.describe('the panels stand out from the drawing behind them (WEBSITE 34)', () => {
+  test.skip(({ isMobile }) => isMobile, 'measured on the wide screen; the palette is the same');
+
+  for (const theme of ['light', 'dark'] as const) {
+    test(`${theme}: each panel at least 1.3:1 brighter than the canvas behind it`, async ({
+      page,
+    }) => {
+      test.slow();
+      await page.addInitScript((t) => localStorage.setItem('theme', t), theme);
+      await page.goto('/', { waitUntil: 'networkidle' });
+      await wake(page);
+      // The hero as the page opens, each stage in its middle, the tunnel's mouth as the drawing
+      // brightens (the panels turn with it), the pitch and the form at the end
+      for (const share of [0, 0.1, 0.4, 0.5, 0.53, 0.56, 0.8, 0.96]) {
+        await scrollToShare(page, share);
+        await page.waitForTimeout(400);
+        const heading = await page.evaluate(() => {
+          const middle = innerHeight / 2;
+          const panels = [...document.querySelectorAll<HTMLElement>('.walk-group .panel')]
+            .map((el) => ({ el, box: el.getBoundingClientRect() }))
+            .filter(({ box }) => box.bottom > 80 && box.top < innerHeight)
+            .sort(
+              (a, b) =>
+                Math.abs((a.box.top + a.box.bottom) / 2 - middle) -
+                Math.abs((b.box.top + b.box.bottom) / 2 - middle),
+            );
+          panels[0]?.el.setAttribute('data-measured', '');
+          return panels.length ? '[data-measured]' : '';
+        });
+        if (!heading) continue;
+        const { ratio, panel, behind } = await page.evaluate((s) => {
+          const lin = (c: number) => {
+            const v = c / 255;
+            return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+          };
+          const L = (r: number, g: number, b: number) =>
+            0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+          const el = document.querySelector(s)!;
+          el.removeAttribute('data-measured');
+          const box = el.getBoundingClientRect();
+          const canvas = document.querySelector<HTMLCanvasElement>('[data-walk]')!;
+          const k = canvas.width / innerWidth;
+          const [x0, y0] = [Math.max(0, box.left), Math.max(0, box.top)];
+          const [x1, y1] = [Math.min(innerWidth, box.right), Math.min(innerHeight, box.bottom)];
+          const data = canvas
+            .getContext('2d')!
+            .getImageData(
+              Math.round(x0 * k),
+              Math.round(y0 * k),
+              Math.round((x1 - x0) * k),
+              Math.round((y1 - y0) * k),
+            ).data;
+          let sum = 0;
+          let n = 0;
+          for (let i = 0; i < data.length; i += 28) {
+            sum += L(data[i], data[i + 1], data[i + 2]);
+            n++;
+          }
+          const [r, g, b] = getComputedStyle(el)
+            .backgroundColor.match(/[\d.]+/g)!
+            .map(Number);
+          const lp = L(r, g, b);
+          return { ratio: (lp + 0.05) / (sum / n + 0.05), panel: lp, behind: sum / n };
+        }, heading);
+        expect(
+          ratio,
+          `at ${share}: panel ${panel.toFixed(4)} over ${behind.toFixed(4)}`,
+        ).toBeGreaterThanOrEqual(1.3);
+      }
+    });
+  }
+});
